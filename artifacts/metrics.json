@@ -1,0 +1,52 @@
+{
+  "jalur_a_selected": "Isolation Forest (n_estimators=300, contamination=0.05) + K-Means (k=3) Profiler",
+  "jalur_b_selected": "Linear SVM (Calibrated)",
+  "confidence_threshold": 0.6,
+  "jalur_b_cv_macro_f1_80_20": 0.836,
+  "jalur_b_test_macro_f1_80_20": 0.8462,
+  "jalur_b_test_accuracy_80_20": 0.8486,
+  "jalur_b_test_recall_negatif_80_20": 0.8396,
+  "jalur_b_test_macro_f1_70_30": 0.842,
+  "available_models": [
+    {
+      "name": "Linear SVM (Calibrated)",
+      "cv_macro_f1": 0.836,
+      "test_macro_f1": 0.8462,
+      "test_accuracy": 0.8486,
+      "recall_negatif": 0.8396,
+      "is_best": true
+    },
+    {
+      "name": "SGD Classifier",
+      "cv_macro_f1": 0.831,
+      "test_macro_f1": 0.8383,
+      "test_accuracy": 0.8414,
+      "recall_negatif": 0.8284,
+      "is_best": false
+    },
+    {
+      "name": "Logistic Regression",
+      "cv_macro_f1": 0.813,
+      "test_macro_f1": 0.8283,
+      "test_accuracy": 0.8343,
+      "recall_negatif": 0.8358,
+      "is_best": false
+    },
+    {
+      "name": "Multinomial NB (Baseline)",
+      "cv_macro_f1": 0.7001,
+      "test_macro_f1": 0.7362,
+      "test_accuracy": 0.7529,
+      "recall_negatif": 0.847,
+      "is_best": false
+    },
+    {
+      "name": "Complement NB",
+      "cv_macro_f1": 0.6899,
+      "test_macro_f1": 0.7109,
+      "test_accuracy": 0.7071,
+      "recall_negatif": 0.8731,
+      "is_best": false
+    }
+  ]
+}

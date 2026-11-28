@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dasbor Analisis Sentimen Opini Publik — Gibran Rakabuming Raka</title>
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <!-- Satu library chart terpusat: Apache ECharts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Fallback non-worker untuk parsing lokal bila Web Worker CDN terblokir -->
+  <script defer src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <a href="#mainViewRoot" class="skip-link">Lompat ke konten utama</a>
+
+  <!-- ======================================================================
+       VIEW 1: LANDING PAGE (ROUTE: #/)
+       ====================================================================== -->
+  <div id="landingView" class="view-shell active" aria-label="Halaman Beranda Proyek">
+    <!-- Scroll Progress Bar di puncak layar -->
+    <div class="landing-scroll-progress" id="landingScrollProgress" aria-hidden="true"></div>
+
+    <!-- Sticky Mini-Nav (muncul setelah hero dilewati) -->
+    <header class="landing-mini-nav" id="landingMiniNav" aria-label="Navigasi beranda">
+      <div class="container landing-nav-inner">
+        <a href="#/" class="brand-link">
+          <span class="brand-mark" aria-hidden="true"><i data-lucide="bar-chart-3"></i></span>
+          <span class="brand-title">Opini Publik dan Audit Bot</span>
+        </a>
+        <nav class="landing-links" aria-label="Daftar seksi">
+          <a href="#sec-latar" data-scroll-to="sec-latar">Latar</a>
+          <a href="#sec-carakerja" data-scroll-to="sec-carakerja">Cara Kerja</a>
+          <a href="#sec-angka" data-scroll-to="sec-angka">Angka Kunci</a>
+          <a href="#sec-batasan" data-scroll-to="sec-batasan">Batasan</a>
+        </nav>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn theme-toggle-btn" aria-label="Ubah tema terang atau gelap" title="Ubah tema (T)">
+            <i data-lucide="moon" class="icon-moon"></i>
+            <i data-lucide="sun" class="icon-sun hidden"></i>
+          </button>
+          <a href="#/app/tab-1" class="btn-primary btn-sm" data-enter-dashboard="tab-1">
+            <span>Buka Dasbor</span>
+            <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- SEKSI 1: HERO LAYAR PENUH DENGAN PARALLAX 4 LAPIS -->
+    <section class="landing-hero" id="landingHero" aria-labelledby="landingHeroTitle">
+      <div class="parallax-stage" id="landingParallaxStage" aria-hidden="true">
+        <!-- Lapisan 1 (0.1x): Gradasi Editorial -->
+        <div class="p-layer p-layer-grad" data-speed="0.1"></div>
+        <!-- Lapisan 2 (0.2x): Grid Titik Halus -->
+        <div class="p-layer p-layer-dots" data-speed="0.2"></div>
+        <!-- Lapisan 3 (0.4x): Jaringan Node Canvas Reaktif (maks 60 node) -->
+        <div class="p-layer p-layer-canvas" data-speed="0.4">
+          <canvas id="landingNetworkCanvas" class="hero-canvas"></canvas>
+        </div>
+        <!-- Lapisan 4 (0.7x): Kartu Komentar Ilustrasi Melayang -->
+        <div class="p-layer p-layer-cards" data-speed="0.7">
+          <div class="float-illus-card card-a">
+            <span class="illus-tag">Contoh ilustrasi</span>
+            <p>"Diskusi kebijakan perlu dilihat dari data yang bersih, bukan komentar berulang."</p>
+            <div class="illus-foot"><span class="badge badge-Netral">Netral</span><span class="mono">0,84</span></div>
+          </div>
+          <div class="float-illus-card card-b">
+            <span class="illus-tag">Contoh ilustrasi</span>
+            <p>"Pola pengiriman identik dalam jeda 1 menit terdeteksi sebagai indikasi anomali."</p>
+            <div class="illus-foot"><span class="badge badge-bot">Indikasi Bot</span><span class="mono">IF +0,18</span></div>
+          </div>
+        </div>
+        <div class="landing-hero-mask"></div>
+      </div>
+
+      <!-- Bar atas ringan di Hero -->
+      <div class="container landing-top-bar">
+        <div class="topbar-brand">
+          <span class="brand-mark" aria-hidden="true"><i data-lucide="bar-chart-3"></i></span>
+          <div class="brand-text">
+            <span class="brand-kicker">AM552 • FTI UKSW</span>
+            <span class="brand-title">Data Science of Information Systems</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn theme-toggle-btn" aria-label="Ubah tema terang atau gelap" title="Ubah tema (T)">
+            <i data-lucide="moon" class="icon-moon"></i>
+            <i data-lucide="sun" class="icon-sun hidden"></i>
+          </button>
+          <a href="#/app/tab-1" class="btn-outline btn-sm" data-enter-dashboard="tab-1">Masuk Dasbor</a>
+        </div>
+      </div>
+
+      <div class="container landing-hero-content" id="landingHeroText">
+        <span class="eyebrow-meta">PROYEK PENELITIAN OPINI PUBLIK • AM552 FTI UKSW</span>
+        <h1 id="landingHeroTitle" class="landing-title">
+          Dasbor Analisis Sentimen Opini Publik terhadap Gibran Rakabuming Raka
+        </h1>
+        <p class="landing-subtitle">
+          Sistem pendukung keputusan berbasis arsitektur dua jalur untuk mengevaluasi sebaran sentimen komentar multi-platform dengan penyaringan akun terindikasi bot secara transparan.
+        </p>
+        <div class="landing-hero-cta">
+          <a href="#/app/tab-1" class="btn-primary btn-lg" data-enter-dashboard="tab-1">
+            <span>Buka Dasbor</span>
+            <i data-lucide="arrow-right"></i>
+          </a>
+          <button type="button" class="btn-outline btn-lg" data-scroll-to="sec-carakerja">
+            <i data-lucide="layers"></i>
+            <span>Lihat cara kerja</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" class="scroll-cue" data-scroll-to="sec-latar" aria-label="Gulir ke latar penelitian">
+        <span>Gulir untuk membaca</span>
+        <i data-lucide="chevron-down"></i>
+      </button>
+    </section>
+
+    <!-- SEKSI 2: LATAR DAN PERTANYAAN PENELITIAN -->
+    <section class="landing-section" id="sec-latar" aria-labelledby="latarHeading">
+      <div class="container">
+        <div class="section-intro reveal" data-reveal="up" style="--i:0">
+          <span class="section-kicker">LATAR BELAKANG PENELITIAN</span>
+          <h2 id="latarHeading" class="section-title-lg">Mengapa Penyaringan Perilaku Akun Diperlukan dalam Analisis Opini?</h2>
+        </div>
+
+        <div class="grid-12 mt-20">
+          <article class="card col-6 reveal" data-reveal="up" style="--i:1">
+            <h3>Tantangan Ruang Diskusi Digital</h3>
+            <p class="muted-body">
+              Diskursus politik di platform terbuka seperti YouTube, Reddit, dan Kaskus mengandung campuran antara pendapat warga organik dan aktivitas akun repetitif berintensitas tinggi. Jika seluruh komentar diagregasi tanpa pemeriksaan pola akun, komposisi sentimen publik berpotensi terdistorsi.
+            </p>
+          </article>
+          <article class="card col-6 reveal" data-reveal="up" style="--i:2">
+            <h3>Pertanyaan Penelitian Utama</h3>
+            <ul class="research-list">
+              <li>Bagaimana memisahkan indikasi perilaku akun anomali dari pengguna organik tanpa memvonis komentar tunggal?</li>
+              <li>Bagaimana performa klasifikasi sentimen multi-kelas pada teks informal Bahasa Indonesia yang penuh singkatan, sarkasme, dan penyamaran simbol?</li>
+              <li>Seberapa besar perubahan proporsi sentimen sebelum dan sesudah komentar dari akun terindikasi bot dikeluarkan?</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKSI 3: CARA KERJA (SCROLLYTELLING STICKY 4 LANGKAH) -->
+    <section class="landing-section section-tinted" id="sec-carakerja" aria-labelledby="caraKerjaHeading">
+      <div class="container">
+        <div class="section-intro reveal" data-reveal="up" style="--i:0">
+          <span class="section-kicker">ARSITEKTUR HIBRIDA DUA JALUR</span>
+          <h2 id="caraKerjaHeading" class="section-title-lg">Cara Kerja Sistem dari Data Mentah hingga Perbandingan</h2>
+        </div>
+
+        <div class="scrolly-grid mt-24">
+          <!-- Kiri: Diagram Pipeline Sticky yang Menyala per Langkah -->
+          <div class="scrolly-sticky-col">
+            <div class="pipeline-diagram-card" aria-live="polite">
+              <div class="pipe-prog-head">
+                <span class="section-kicker" style="margin:0;">DIAGRAM ALIR PIPELINE</span>
+                <span class="mono step-counter-tag" id="scrollyStepIndicator">Langkah 1 / 4</span>
+              </div>
+
+              <div class="pipe-nodes">
+                <div class="p-node active" data-step-node="1">
+                  <div class="p-node-icon"><i data-lucide="database"></i></div>
+                  <div>
+                    <strong>1. Pengumpulan dan Normalisasi Data</strong>
+                    <span>CSV/XLSX multi-platform • De-obfuscation teks</span>
+                  </div>
+                </div>
+                <div class="p-connector" aria-hidden="true"></div>
+                <div class="p-node-split">
+                  <div class="p-node" data-step-node="2">
+                    <div class="p-node-icon"><i data-lucide="shield-alert"></i></div>
+                    <div>
+                      <strong>2. Jalur A: Deteksi Anomali Akun</strong>
+                      <span>8 fitur perilaku • <span class="glossary-term" tabindex="0" data-glossary="Isolation Forest">Isolation Forest</span> dan <span class="glossary-term" tabindex="0" data-glossary="K-Means">K-Means</span></span>
+                    </div>
+                  </div>
+                  <div class="p-node" data-step-node="3">
+                    <div class="p-node-icon"><i data-lucide="message-square-text"></i></div>
+                    <div>
+                      <strong>3. Jalur B: Klasifikasi Sentimen</strong>
+                      <span>TF-IDF + Linear SVM Terkalibrasi • Pemecahan klausa</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-connector" aria-hidden="true"></div>
+                <div class="p-node" data-step-node="4">
+                  <div class="p-node-icon"><i data-lucide="git-compare-arrows"></i></div>
+                  <div>
+                    <strong>4. Penggabungan dan Evaluasi Pergeseran</strong>
+                    <span>Komposisi sebelum vs sesudah • Tren waktu • Audit manual</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kanan: 4 Langkah Naratif -->
+          <div class="scrolly-steps-col">
+            <article class="scrolly-step-card active reveal" data-reveal="left" data-scrolly-step="1" style="--i:0">
+              <span class="step-num mono">01</span>
+              <h3>Data dan Pembersihan Teks Bahasa Indonesia</h3>
+              <p>Data komentar dari YouTube, Reddit, dan Kaskus dibersihkan dari duplikat persis dan noise antarmuka. Lapisan normalisasi menangani singkatan tidak baku, kata negasi, typo huruf ganda, hingga teks bersimbol penyamaran.</p>
+            </article>
+            <article class="scrolly-step-card reveal" data-reveal="left" data-scrolly-step="2" style="--i:1">
+              <span class="step-num mono">02</span>
+              <h3>Jalur A: Penyaringan Perilaku Akun Unik</h3>
+              <p>Komentar dikelompokkan per akun (<code>Platform + Username</code>). Akun dengan 1 komentar ditandai <em>Data Tidak Cukup</em>; akun multi-komentar dievaluasi menggunakan 8 fitur perilaku (frekuensi, interval, lintas thread, rasio duplikasi, keragaman kata) melalui Isolation Forest dan K-Means.</p>
+            </article>
+            <article class="scrolly-step-card reveal" data-reveal="left" data-scrolly-step="3" style="--i:2">
+              <span class="step-num mono">03</span>
+              <h3>Jalur B: Klasifikasi Sentimen Multi-Kelas</h3>
+              <p>Model utama Linear SVM (Calibrated) dengan ekstraksi TF-IDF memprediksi probabilitas Positif, Netral, dan Negatif. Pada paragraf majemuk dengan kata pertentangan seperti <em>tapi</em> atau <em>namun</em>, sistem memecah klausa agar polaritas utama tetap terjaga.</p>
+            </article>
+            <article class="scrolly-step-card reveal" data-reveal="left" data-scrolly-step="4" style="--i:3">
+              <span class="step-num mono">04</span>
+              <h3>Penggabungan Sebelum dan Sesudah Filter Bot</h3>
+              <p>Hasil Jalur A dan Jalur B disilangkan untuk mengukur pergeseran komposisi opini publik, menyajikan alur penyaringan Sankey, tren harian/mingguan/bulanan, serta daftar prioritas akun untuk audit manual.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKSI 4: ANGKA KUNCI DENGAN COUNT-UP -->
+    <section class="landing-section" id="sec-angka" aria-labelledby="angkaHeading">
+      <div class="container">
+        <div class="section-intro reveal" data-reveal="up" style="--i:0">
+          <span class="section-kicker">RINGKASAN TERUKUR</span>
+          <h2 id="angkaHeading" class="section-title-lg">Angka Kunci Sistem</h2>
+        </div>
+
+        <div class="grid-12 mt-20">
+          <div class="card col-4 kpi-landing-card reveal" data-reveal="scale" style="--i:1">
+            <div class="kpi-head"><i data-lucide="award"></i><span class="glossary-term" tabindex="0" data-glossary="Macro F1">Test Macro F1 (Jalur B)</span></div>
+            <div class="kpi-value-xl mono" id="landKpiF1">-</div>
+            <p class="muted-sm" id="landKpiModel">Menyelaraskan metrik model aktif...</p>
+          </div>
+
+          <div class="card col-4 kpi-landing-card reveal" data-reveal="scale" style="--i:2">
+            <div class="kpi-head"><i data-lucide="database"></i><span>Jumlah Komentar Sesi</span></div>
+            <div class="kpi-value-xl mono" id="landKpiComments"><span class="kpi-skel shimmer" aria-hidden="true"></span></div>
+            <div class="muted-sm" id="landKpiCommentsSub">
+              <button type="button" class="kpi-inline-cta" data-landing-demo="hybrid">Jalankan demo untuk mengisi →</button>
+            </div>
+          </div>
+
+          <div class="card col-4 kpi-landing-card reveal" data-reveal="scale" style="--i:3">
+            <div class="kpi-head"><i data-lucide="bot"></i><span>Akun Terindikasi Bot</span></div>
+            <div class="kpi-value-xl mono" id="landKpiBots"><span class="kpi-skel shimmer" aria-hidden="true"></span></div>
+            <div class="muted-sm" id="landKpiBotsSub">
+              <button type="button" class="kpi-inline-cta" data-landing-demo="accounts">Jalankan demo penyaringan →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKSI 5: METODOLOGI DAN BATASAN -->
+    <section class="landing-section section-tinted" id="sec-batasan" aria-labelledby="batasanHeading">
+      <div class="container">
+        <div class="section-intro reveal" data-reveal="up" style="--i:0">
+          <span class="section-kicker">TRANSPARANSI ILMIAH</span>
+          <h2 id="batasanHeading" class="section-title-lg">Metodologi dan Batasan Sistem</h2>
+        </div>
+
+        <div class="grid-12 mt-20">
+          <details class="card col-6 method-acc reveal" data-reveal="up" style="--i:1" open>
+            <summary><span>Indikasi Awal untuk Audit Manual</span><i data-lucide="chevron-down"></i></summary>
+            <p>Klasifikasi <em>Terindikasi Bot / Anomali</em> pada Jalur A merupakan sinyal statistik berbasis perilaku yang berfungsi sebagai prioritas tinjauan manusia, bukan bukti definitif bahwa suatu akun otomatis.</p>
+          </details>
+          <details class="card col-6 method-acc reveal" data-reveal="up" style="--i:2" open>
+            <summary><span>Akun Komentar Tunggal (Data Tidak Cukup)</span><i data-lucide="chevron-down"></i></summary>
+            <p>Akun yang hanya muncul satu kali dalam dataset tidak memiliki fitur interval maupun pengulangan teks, sehingga secara metodologis dikecualikan dari deteksi anomali untuk mencegah kesalahan positif massal.</p>
+          </details>
+          <details class="card col-6 method-acc reveal" data-reveal="up" style="--i:3">
+            <summary><span>Keterbatasan Model Leksikal pada Sarkasme Halus</span><i data-lucide="chevron-down"></i></summary>
+            <p>Meskipun dilengkapi normalisasi slang, pemecahan klausa, dan interaksi sarkasme umum, kalimat sindiran berlapis yang sangat kontekstual tetap dapat ditandai sebagai <em>Keyakinan Rendah</em> lewat pengaturan <span class="glossary-term" tabindex="0" data-glossary="Threshold Keyakinan">Threshold Keyakinan</span>.</p>
+          </details>
+          <details class="card col-6 method-acc reveal" data-reveal="up" style="--i:4">
+            <summary><span>Pemrosesan Non-Persisten (Privasi Sesi)</span><i data-lucide="chevron-down"></i></summary>
+            <p>Seluruh berkas CSV/XLSX yang diunggah dan riwayat pengujian hanya disimpan sementara di memori sesi peramban tanpa penyimpanan permanen di sisi klien.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKSI 6: CTA PENUTUP + FOOTER -->
+    <section class="landing-cta-band" aria-label="Mulai eksplorasi dasbor">
+      <div class="container cta-band-inner reveal" data-reveal="up" style="--i:0">
+        <div>
+          <h2>Siap Menguji Komentar atau Dataset Anda?</h2>
+          <p class="muted">Buka ruang kerja interaktif untuk uji 1 komentar, penyaringan akun bot, dan komparasi opini publik.</p>
+        </div>
+        <div class="action-group">
+          <a href="#/app/tab-1" class="btn-primary btn-lg" data-enter-dashboard="tab-1">
+            <span>Buka Dasbor Sekarang</span>
+            <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="container footer-grid">
+        <div class="footer-col">
+          <h4>Identitas Proyek</h4>
+          <p><strong>Dasbor Analisis Sentimen Opini Publik</strong> — Tugas Akhir <strong>AM552 Data Science of Information Systems</strong>, Fakultas Teknologi Informasi, UKSW, 2026.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Sumber Data dan Metode</h4>
+          <p>Data komentar YouTube, Reddit, dan Kaskus. Pemodelan Linear SVM (Calibrated) + TF-IDF (Jalur B) serta Isolation Forest + K-Means (Jalur A).</p>
+        </div>
+        <div class="footer-col">
+          <h4>Catatan Metodologis</h4>
+          <p>Hasil penyaringan bot bersifat indikasi awal untuk audit manual; akun 1 komentar otomatis berstatus <em>Data Tidak Cukup</em>.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ======================================================================
+       VIEW 2: DASBOR KERJA (ROUTE: #/app/tab-1, #/app/tab-2, #/app/tab-3)
+       ====================================================================== -->
+  <div id="dashboardView" class="view-shell hidden" aria-label="Ruang Kerja Dasbor">
+    <!-- HEADER DASBOR SATU BARIS KOMPAK (~56px) -->
+    <header class="dash-topbar" id="stickyHeader">
+      <div class="container dash-topbar-inner">
+        <div class="dash-left">
+          <a href="#/" class="brand-link" id="btnBackHome" title="Kembali ke halaman Beranda">
+            <span class="brand-mark" aria-hidden="true"><i data-lucide="bar-chart-3"></i></span>
+            <span class="brand-title">Opini Publik</span>
+          </a>
+
+          <!-- Tab Navigasi Terpadu (dengan centang status, menggantikan stepper terpisah) -->
+          <div class="segmented-tabs tabs" id="segmentedTabs" role="tablist" aria-label="Modul Analisis">
+            <div class="tab-sliding-pill" id="tabSlidingPill" aria-hidden="true"></div>
+            <button class="tab-btn active" id="navTabSentimen" data-tab="tab-sentimen" data-route="tab-1" role="tab" aria-selected="true" aria-controls="tab-sentimen">
+              <i data-lucide="message-square-text"></i>
+              <span class="tab-label-full">1. Sentimen</span>
+              <span class="tab-label-short">Sentimen</span>
+              <span class="tab-done-dot hidden" id="stepDone1" aria-label="Memiliki data">✓</span>
+            </button>
+            <button class="tab-btn" id="navTabBot" data-tab="tab-bot" data-route="tab-2" role="tab" aria-selected="false" aria-controls="tab-bot">
+              <i data-lucide="shield-alert"></i>
+              <span class="tab-label-full">2. Filter Bot</span>
+              <span class="tab-label-short">Filter Bot</span>
+              <span class="tab-done-dot hidden" id="stepDone2" aria-label="Memiliki data">✓</span>
+            </button>
+            <button class="tab-btn" id="navTabHybrid" data-tab="tab-hybrid" data-route="tab-3" role="tab" aria-selected="false" aria-controls="tab-hybrid">
+              <i data-lucide="git-compare-arrows"></i>
+              <span class="tab-label-full">3. Integrasi</span>
+              <span class="tab-label-short">Integrasi</span>
+              <span class="tab-done-dot hidden" id="stepDone3" aria-label="Memiliki data">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="dash-right">
+          <!-- Model Switcher Dropdown -->
+          <div class="model-switcher" id="modelSwitcherWrap">
+            <button
+              type="button"
+              class="model-pill model-switcher-btn"
+              id="modelStatusPill"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="modelDropdownMenu"
+              title="Ganti dan bandingkan 5 model eksperimen"
+            >
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span id="modelPillLabel">Memuat model...</span>
+              <i data-lucide="chevron-down" class="pill-chevron"></i>
+            </button>
+            <div class="model-dropdown hidden" id="modelDropdownMenu" role="menu" aria-label="Pilih model klasifikasi">
+              <div class="model-dropdown-head">
+                <span class="dropdown-kicker">MODEL KLASIFIKASI (JALUR B)</span>
+                <span class="dropdown-sub">5 algoritma dari eksperimen notebook</span>
+              </div>
+              <div id="modelDropdownList" class="model-dropdown-list"></div>
+            </div>
+          </div>
+
+          <!-- Threshold Popover Trigger -->
+          <div class="settings-control">
+            <span class="threshold-delta-chip hidden" id="thresholdDeltaChip" aria-live="polite"></span>
+            <button type="button" id="btnSettingsToggle" class="settings-trigger" aria-expanded="false" aria-controls="thresholdPopover" title="Atur Threshold Keyakinan">
+              <i data-lucide="sliders-horizontal"></i>
+              <span class="hide-sm">Ambang:</span> <strong class="mono" id="thresholdBadge">0,45</strong>
+            </button>
+
+            <div class="threshold-popover hidden" id="thresholdPopover" role="dialog" aria-label="Pengaturan Threshold Keyakinan">
+              <div class="threshold-popover-head">
+                <label for="thresholdSlider">
+                  <span class="glossary-term" tabindex="0" data-glossary="Threshold Keyakinan">Threshold Keyakinan</span>:
+                  <strong class="mono" id="thresholdVal">0,45</strong>
+                </label>
+                <button type="button" id="btnResetThreshold" class="btn-link-sm">Reset 0,45</button>
+              </div>
+              <input type="range" id="thresholdSlider" min="0.25" max="0.80" step="0.05" value="0.45" aria-label="Slider threshold keyakinan" />
+              <div class="slider-tick-row mono" aria-hidden="true">
+                <span data-tick="0.30"><strong>0,30</strong><em>Sensitif</em></span>
+                <span data-tick="0.45"><strong>0,45</strong><em>Standar</em></span>
+                <span data-tick="0.60"><strong>0,60</strong><em>Ketat</em></span>
+              </div>
+              <p class="popover-hint">Menggeser ambang memperbarui gauge, status keyakinan, dan ringkasan di tab aktif secara langsung.</p>
+            </div>
+          </div>
+
+          <a href="#/" class="icon-btn" id="btnHeaderHome" aria-label="Kembali ke Beranda" title="Beranda">
+            <i data-lucide="home"></i>
+          </a>
+          <button type="button" id="btnHelpTour" class="icon-btn" aria-label="Panduan dan pintasan keyboard" title="Bantuan dan pintasan (?)">
+            <i data-lucide="help-circle"></i>
+          </button>
+          <button type="button" id="btnThemeToggle" class="icon-btn theme-toggle-btn" aria-label="Ubah tema terang atau gelap" title="Ubah tema (T)">
+            <i data-lucide="moon" id="themeIconMoon" class="icon-moon"></i>
+            <i data-lucide="sun" id="themeIconSun" class="icon-sun hidden"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- RUANG KERJA UTAMA (12-COLUMN GRID, MAX 1280px, TANPA PARALLAX) -->
+    <main class="container workspace" id="mainWorkspace">
+
+      <!-- ==================== TAB 1: ANALISIS SENTIMEN (JALUR B) ==================== -->
+      <section id="tab-sentimen" class="tab-panel active" role="tabpanel" aria-labelledby="navTabSentimen">
+        <div class="grid-12 align-start">
+          <!-- 5 Kolom: Input & Contoh -->
+          <div class="card col-5 card-input-column">
+            <div class="section-heading">
+              <span class="section-kicker">JALUR B • UJI REAL-TIME</span>
+              <h2>Uji 1 Komentar</h2>
+              <p class="muted">Ketik komentar untuk prediksi live (≥ 3 kata), atau klik chip contoh di bawah.</p>
+            </div>
+
+            <div class="editorial-quote-box">
+              <div class="sub-box-header">
+                <span class="sub-label"><i data-lucide="quote"></i> Contoh Komentar</span>
+                <div class="mini-btn-row">
+                  <button type="button" id="btnRandomExample" class="btn-mini"><i data-lucide="shuffle"></i> Acak contoh</button>
+                  <button type="button" id="btnCopyExample" class="btn-mini"><i data-lucide="arrow-down-to-line"></i> Gunakan</button>
+                </div>
+              </div>
+              <div class="quick-examples" role="group" aria-label="Pilih kategori contoh komentar">
+                <button type="button" class="btn-chip active" data-cat="Positif" data-example="Semangat terus mas Gibran, terima kasih sudah bekerja nyata untuk rakyat!">Positif</button>
+                <button type="button" class="btn-chip" data-cat="Negatif" data-example="Yg blg ijasah palsu gak tau malu, lebih baik mundur saja daripada bikin gaduh!">Negatif</button>
+                <button type="button" class="btn-chip" data-cat="Netral" data-example="Siapa kandidat pengganti wakil presiden yang dibahas di podcast ini?">Netral</button>
+              </div>
+              <textarea id="examplePreviewBox" class="readonly-textarea" rows="2" readonly aria-label="Contoh komentar referensi">Semangat terus mas Gibran, terima kasih sudah bekerja nyata untuk rakyat!</textarea>
+            </div>
+
+            <div class="input-panel">
+              <div class="sub-box-header">
+                <label for="singleCommentInput" class="sub-label"><i data-lucide="pen-line"></i> Kotak Input Komentar</label>
+                <span id="liveAnalyzeStatus" class="live-status-pill hidden" aria-live="polite">
+                  <span class="mini-spinner" aria-hidden="true"></span> Menganalisis...
+                </span>
+              </div>
+              <textarea
+                id="singleCommentInput"
+                rows="4"
+                placeholder="Ketik atau tempel komentar media sosial di sini (Ctrl+Enter untuk analisis manual)..."
+              ></textarea>
+              <div class="action-group">
+                <button type="button" id="btnPredictSingle" class="btn-primary">
+                  <i data-lucide="sparkles"></i>
+                  <span>Analisis Sentimen Sekarang</span>
+                </button>
+                <button type="button" id="btnClearSingle" class="btn-outline">
+                  <i data-lucide="eraser"></i>
+                  <span>Bersihkan Input</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7 Kolom: Hasil Sticky + Riwayat Analisis -->
+          <div class="col-7 verdict-sticky-col">
+            <div class="card card-verdict-hero" id="verdictHeroCard">
+              <div class="verdict-top-bar">
+                <div>
+                  <span class="section-kicker">HASIL KLASIFIKASI MODEL</span>
+                  <h2>Verdict dan Distribusi Probabilitas</h2>
+                </div>
+                <span class="verdict-mode-pill hidden" id="verdictModePill"></span>
+              </div>
+
+              <div id="singleSkeleton" class="skeleton-panel hidden" aria-hidden="true">
+                <div class="skeleton-row">
+                  <div class="skel-circle shimmer"></div>
+                  <div class="skel-col">
+                    <div class="skel-line w-60 shimmer"></div>
+                    <div class="skel-line w-40 shimmer"></div>
+                  </div>
+                </div>
+                <div class="skel-line w-100 shimmer"></div>
+                <div class="skel-line w-85 shimmer"></div>
+              </div>
+
+              <div id="chartSingleEmpty" class="styled-empty-state">
+                <svg class="empty-svg" viewBox="0 0 120 84" fill="none" aria-hidden="true">
+                  <rect x="14" y="14" width="92" height="56" rx="10" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.8" />
+                  <line x1="28" y1="32" x2="66" y2="32" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
+                  <line x1="28" y1="46" x2="88" y2="46" stroke="currentColor" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round" />
+                  <line x1="28" y1="58" x2="54" y2="58" stroke="currentColor" stroke-opacity="0.16" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                <h3>Siap Menganalisis Komentar</h3>
+                <p>Masukkan teks di kotak sebelah kiri atau klik salah satu baris pada tabel batch di bawah untuk memuat ulang ke sini.</p>
+              </div>
+
+              <div id="singleResultInfo" class="verdict-body hidden" aria-live="polite"></div>
+              <div id="chartSinglePie" class="prob-bars-container hidden" aria-label="Distribusi probabilitas sentimen"></div>
+            </div>
+
+            <!-- Riwayat Analisis (maks 5, simpan saat klik/Ctrl+Enter atau stabil 2s+blur, deduplikasi) -->
+            <div class="card card-history mt-16">
+              <div class="history-header">
+                <div>
+                  <h3><i data-lucide="history"></i> Riwayat Analisis</h3>
+                  <p class="muted-sm" id="historySubLabel">Pilih 2 untuk dibandingkan (0 dipilih)</p>
+                </div>
+                <div class="history-head-actions">
+                  <button type="button" id="btnCompareHistory" class="btn-mini hidden" disabled>
+                    <i data-lucide="columns-2"></i> Bandingkan (0/2)
+                  </button>
+                  <span class="history-count mono" id="historyCount">0 / 5</span>
+                </div>
+              </div>
+              <div id="historyList" class="history-list">
+                <div class="history-empty">Belum ada riwayat tersimpan. Klik Analisis atau selesaikan mengetik untuk menyimpan.</div>
+              </div>
+              <div id="historyComparePanel" class="history-compare-panel hidden" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analisis Sentimen Massal (Dropzone + Inline Progress + Tabel Kaya Fitur) -->
+        <div class="card mt-20">
+          <div class="card-header-flex">
+            <div>
+              <span class="section-kicker">PEMROSESAN BATCH CSV ATAU XLSX</span>
+              <h2>Analisis Sentimen Massal</h2>
+              <p class="muted">Seret berkas <strong>.csv</strong> atau <strong>.xlsx</strong> ke area di bawah, atau jalankan sampel demo proyek.</p>
+            </div>
+            <div class="action-group">
+              <button type="button" id="btnBatchSentDemo" class="btn-primary">
+                <i data-lucide="play"></i><span>Muat Demo Proyek</span>
+              </button>
+              <button type="button" id="btnBatchSentUpload" class="btn-secondary" disabled>
+                <i data-lucide="file-spreadsheet"></i><span>Analisis File</span>
+              </button>
+              <button type="button" id="btnDownloadSentCsv" class="btn-outline hidden">
+                <i data-lucide="download"></i><span>Unduh CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dropzone Drag-and-Drop Besar (Tab 1 Batch) -->
+          <div class="dropzone-box mt-14" id="dzBatch" data-file-input="batchSentFile" data-action-btn="btnBatchSentUpload" tabindex="0" role="button" aria-label="Area unggah seret dan lepas file CSV atau XLSX untuk analisis sentimen massal">
+            <input type="file" id="batchSentFile" accept=".csv,.xlsx" class="sr-only-file" />
+            <div class="dz-prompt" id="dzBatchPrompt">
+              <i data-lucide="upload-cloud" class="dz-icon"></i>
+              <div>
+                <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih dari perangkat</span>
+                <p class="muted-sm">Otomatis mengenali kolom <code>Komentar</code>, <code>Comment</code>, <code>Text</code>, <code>Isi</code>, <code>Ulasan</code>, dll. Parsing berjalan di Web Worker.</p>
+              </div>
+            </div>
+            <div class="dz-preview hidden" id="dzBatchPreview"></div>
+          </div>
+
+          <!-- Panel Progres Inline (Tanpa Blur Layar Penuh) -->
+          <div id="batchInlineProgress" class="inline-progress-panel hidden" role="status" aria-live="polite"></div>
+
+          <div id="batchSentSummary" class="metrics-row hidden"></div>
+
+          <div class="grid-12 mt-16 align-start">
+            <div class="col-5">
+              <div class="chart-wrapper">
+                <div class="chart-top-bar">
+                  <span class="sub-label">Distribusi Proporsi Sentimen</span>
+                  <button type="button" id="btnToggleBatchChartTable" class="btn-mini hidden" aria-pressed="false">
+                    <i data-lucide="table"></i> Lihat sebagai tabel
+                  </button>
+                </div>
+                <div id="chartBatchSentEmpty" class="styled-empty-state compact">
+                  <p>Klik <strong>Muat Demo Proyek</strong> atau unggah file untuk melihat distribusi sentimen.</p>
+                </div>
+                <div id="chartBatchSentPie" class="chart-canvas"></div>
+                <div id="batchChartAltTable" class="alt-chart-table hidden"></div>
+              </div>
+            </div>
+
+            <div class="col-7">
+              <!-- Toolbar Cari + Filter Sentimen + Sort Batch -->
+              <div class="table-controls-bar mb-10">
+                <div class="search-box">
+                  <i data-lucide="search"></i>
+                  <input type="text" id="batchSearchInput" placeholder="Cari teks komentar atau platform..." aria-label="Cari komentar massal" />
+                </div>
+                <div class="status-chips-row" id="batchSentFilterChips" role="group" aria-label="Filter sentimen batch">
+                  <button type="button" class="btn-chip active" data-batch-sent="ALL">Semua</button>
+                  <button type="button" class="btn-chip" data-batch-sent="Positif">Positif</button>
+                  <button type="button" class="btn-chip" data-batch-sent="Netral">Netral</button>
+                  <button type="button" class="btn-chip" data-batch-sent="Negatif">Negatif</button>
+                </div>
+              </div>
+
+              <div class="table-wrap" tabindex="0" aria-label="Tabel hasil prediksi sentimen massal">
+                <table id="tblBatchSent" class="fixed-table">
+                  <colgroup>
+                    <col style="width:92px" />
+                    <col style="width:auto" />
+                    <col style="width:100px" />
+                    <col style="width:120px" />
+                    <col style="width:82px" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th data-batch-sort="Platform" tabindex="0">Platform <span class="sort-ind"></span></th>
+                      <th>Komentar (klik baris untuk muat ke Uji 1 Komentar)</th>
+                      <th data-batch-sort="Prediksi_Sentimen" tabindex="0">Sentimen <span class="sort-ind"></span></th>
+                      <th data-batch-sort="Confidence" tabindex="0">Keyakinan <span class="sort-ind"></span></th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="empty-row"><td colspan="5">Belum ada data analisis massal.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pagination-bar" id="batchPaginationBar">
+                <span class="muted-sm mono" id="batchPageInfo">Menampilkan 0 komentar</span>
+                <div class="mini-btn-row">
+                  <button type="button" id="btnBatchPrev" class="btn-mini" disabled>← Sebelumnya</button>
+                  <button type="button" id="btnBatchNext" class="btn-mini" disabled>Berikutnya →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: PENYARINGAN AKUN BOT (JALUR A) ==================== -->
+      <section id="tab-bot" class="tab-panel" role="tabpanel" aria-labelledby="navTabBot">
+        <details class="method-callout">
+          <summary>
+            <span class="callout-title">
+              <i data-lucide="info"></i>
+              <span>Catatan Metodologis Jalur A (<span class="glossary-term" data-glossary="Isolation Forest">Isolation Forest</span> dan <span class="glossary-term" data-glossary="K-Means">K-Means</span>)</span>
+            </span>
+            <i data-lucide="chevron-down" class="callout-chevron"></i>
+          </summary>
+          <div class="callout-body">
+            Penyaringan mengevaluasi pola perilaku multi-komentar per unit <code>Platform + Username</code> menggunakan 8 fitur perilaku. Akun 1 komentar berstatus <em>Data Tidak Cukup</em>; tanda anomali bersifat <strong>indikasi awal untuk audit manual</strong>.
+          </div>
+        </details>
+
+        <div class="grid-12 mt-16">
+          <!-- Kiri (6 kol): Dropzone besar + CTA Demo (mengisi ruang kosong) -->
+          <div class="card col-6">
+            <span class="section-kicker">MODE 1 DAN 2 • AUDIT DATASET</span>
+            <h2>Demo Proyek atau Unggah CSV / XLSX</h2>
+            <p class="muted">Unggah berkas komentar atau jalankan langsung sampel demo proyek untuk memetakan perilaku akun.</p>
+
+            <div class="dropzone-box mt-10" id="dzBot" data-file-input="accCsvFile" data-action-btn="btnAccUpload" tabindex="0" role="button" aria-label="Area unggah file CSV atau XLSX untuk penyaringan akun bot">
+              <input type="file" id="accCsvFile" accept=".csv,.xlsx" class="sr-only-file" />
+              <div class="dz-prompt" id="dzBotPrompt">
+                <i data-lucide="upload-cloud" class="dz-icon"></i>
+                <div>
+                  <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih berkas</span>
+                  <p class="muted-sm">Kolom terdeteksi otomatis: <code>Platform</code>, <code>Username/Author</code>, <code>Tanggal/Date</code>, <code>Komentar/Comment</code>.</p>
+                </div>
+              </div>
+              <div class="dz-preview hidden" id="dzBotPreview"></div>
+            </div>
+
+            <div class="action-group mt-14">
+              <button type="button" id="btnAccDemo" class="btn-primary btn-lg">
+                <i data-lucide="zap"></i><span>Demo 1-Klik Dataset Proyek</span>
+              </button>
+              <button type="button" id="btnAccUpload" class="btn-secondary" disabled>
+                <i data-lucide="scan-search"></i><span>Analisis File</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Kanan (6 kol): Simulasi Uji 1 Akun + Track Meter Risiko Live -->
+          <div class="card col-6">
+            <div class="sub-box-header" style="margin-bottom:6px;">
+              <div>
+                <span class="section-kicker">MODE 3 • LABORATORIUM AKUN</span>
+                <h2>Simulasi Uji 1 Akun</h2>
+              </div>
+              <div class="mini-btn-row">
+                <button type="button" id="btnSimPresetBot" class="btn-mini">Contoh bot</button>
+                <button type="button" id="btnSimPresetNormal" class="btn-mini">Contoh normal</button>
+              </div>
+            </div>
+
+            <div class="labeled-grid">
+              <div class="field-group">
+                <label for="simPlatform" class="field-label">Platform</label>
+                <select id="simPlatform">
+                  <option value="YouTube">YouTube</option>
+                  <option value="Reddit">Reddit</option>
+                  <option value="Kaskus">Kaskus</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="simUsername" class="field-label">Username akun</label>
+                <input type="text" id="simUsername" value="@akun_uji_coba" placeholder="@nama_akun" />
+              </div>
+              <div class="field-group">
+                <label for="simInterval" class="field-label">Jeda komentar (menit)</label>
+                <input type="number" id="simInterval" value="1" min="0" />
+              </div>
+            </div>
+
+            <div class="sub-box-header" style="margin-bottom:4px;">
+              <label for="simComments" class="field-label">Komentar simulasi (1 baris = 1 komentar)</label>
+              <span id="simCounterBadge" class="mono muted-sm">4 baris • 108 karakter</span>
+            </div>
+            <textarea id="simComments" rows="3" placeholder="1 baris = 1 komentar (minimal 2 baris)">Hoax ini berita tidak benar
+Hoax ini berita tidak benar
+Hoax ini berita tidak benar
+Hoax ini berita tidak benar</textarea>
+
+            <!-- Meter Risiko Live dengan Track Berzona & Panduan -->
+            <div class="sim-risk-box" id="simLiveRiskBox" aria-live="polite">
+              <div class="sim-risk-head">
+                <span class="muted-sm"><strong>Meter Risiko Live</strong> (Isolation Forest)</span>
+                <span id="simRiskLabel" class="mono muted-sm">Ubah teks atau klik Evaluasi</span>
+              </div>
+              <div class="risk-meter-track" aria-hidden="true">
+                <div class="risk-meter-zones">
+                  <span>Normal</span>
+                  <span class="zone-divider">Ambang</span>
+                  <span>Anomali</span>
+                </div>
+                <div class="prob-bar-track" style="height:10px;">
+                  <div id="simRiskFill" class="prob-bar-fill Netral" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="btnAccSim" class="btn-secondary mt-12">
+              <i data-lucide="flask-conical"></i><span>Evaluasi Perilaku Akun Simulasi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Progress Panel Tab 2 -->
+        <div id="botInlineProgress" class="inline-progress-panel hidden mt-16" role="status" aria-live="polite"></div>
+
+        <!-- Panel Hasil Segmentasi, Scatter (8 col) + Funnel Bar (4 col) + Tabel Full-Width -->
+        <div class="card mt-20">
+          <div class="card-header-flex">
+            <div>
+              <span class="section-kicker">HASIL DETEKSI ANOMALI</span>
+              <h2>Segmentasi dan Daftar Prioritas Audit Akun</h2>
+              <p class="muted">Seret kotak pada scatter plot untuk menyaring akun; klik titik atau baris untuk membuka panel detail.</p>
+            </div>
+            <div class="action-group">
+              <span class="audit-counter-pill mono" id="auditCounterPill" title="Akun yang Anda tandai untuk audit manual">
+                <i data-lucide="bookmark-check"></i> Ditandai audit: <strong id="auditCounterVal">0</strong>
+              </span>
+              <label class="toggle-switch" for="chkOnlyFlagged">
+                <input type="checkbox" id="chkOnlyFlagged" />
+                <span class="toggle-track" aria-hidden="true"></span>
+                <span class="toggle-text">Hanya terindikasi bot</span>
+              </label>
+              <button type="button" id="btnDownloadAccCsv" class="btn-outline hidden">
+                <i data-lucide="download"></i><span>Ekspor CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="accMetricsRow" class="grid-12 mt-14 hidden"></div>
+
+          <!-- Empty State Tab 2 -->
+          <div id="accGlobalEmpty" class="styled-empty-state large mt-16">
+            <svg class="empty-svg lg" viewBox="0 0 180 100" fill="none" aria-hidden="true">
+              <rect x="14" y="12" width="152" height="76" rx="12" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.6" />
+              <line x1="30" y1="74" x2="152" y2="74" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" />
+              <line x1="30" y1="24" x2="30" y2="74" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" />
+              <circle cx="56" cy="58" r="6" fill="var(--pos)" fill-opacity="0.6" />
+              <circle cx="82" cy="52" r="5" fill="var(--pos)" fill-opacity="0.5" />
+              <polygon points="130,28 138,42 122,42" fill="var(--neg)" fill-opacity="0.85" />
+            </svg>
+            <h3>Belum Ada Riwayat Akun yang Dievaluasi</h3>
+            <ol class="empty-steps">
+              <li>Klik <strong>Demo 1-Klik</strong> atau seret berkas CSV/XLSX ke area unggah.</li>
+              <li>Amati sebaran akun pada <strong>Scatter Plot</strong> dan alur funnel segmentasi.</li>
+              <li>Klik akun untuk melihat riwayat komentar dan menandai prioritas audit manual.</li>
+            </ol>
+            <button type="button" class="btn-primary btn-lg mt-12" data-trigger-click="btnAccDemo">
+              <i data-lucide="zap"></i><span>Jalankan Demo 1-Klik Sekarang</span>
+            </button>
+          </div>
+
+          <div id="accResultsArea" class="hidden mt-16">
+            <!-- Banner Informatif bila 0 Anomali ditemukan -->
+            <div id="zeroAnomalyBanner" class="info-banner hidden mb-14" role="status">
+              <i data-lucide="check-circle-2"></i>
+              <div><strong>Tidak ditemukan akun terindikasi anomali pada dataset ini.</strong> Seluruh akun multi-komentar berada di bawah garis ambang anomali Isolation Forest.</div>
+            </div>
+
+            <!-- 8 Kolom Scatter Plot + 4 Kolom Funnel/Bar Bertingkat -->
+            <div class="grid-12 align-stretch">
+              <div class="col-8">
+                <div class="chart-wrapper scatter-wrapper">
+                  <div class="scatter-toolbar">
+                    <span class="sub-label">
+                      <i data-lucide="scatter-chart"></i>
+                      Scatter Plot: Jumlah Komentar vs <span class="glossary-term" tabindex="0" data-glossary="Skor IF">Skor IF</span>
+                    </span>
+                    <div class="mini-btn-row">
+                      <span id="unplottedSingleNote" class="unplotted-note hidden"></span>
+                      <button type="button" id="btnClearBrush" class="btn-mini hidden">
+                        <i data-lucide="x-circle"></i> Hapus seleksi
+                      </button>
+                    </div>
+                  </div>
+                  <div id="chartAccScatter" class="chart-canvas scatter-canvas"></div>
+                </div>
+              </div>
+
+              <div class="col-4">
+                <div class="chart-wrapper">
+                  <div class="chart-top-bar">
+                    <span class="sub-label">Alur Segmentasi Status Akun</span>
+                  </div>
+                  <div id="chartAccEmpty" class="hidden"></div>
+                  <div id="chartAccPie" class="chart-canvas scatter-canvas"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Toolbar Pencarian, Chip Filter Status & Platform -->
+            <div class="table-controls-bar mt-16">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input type="text" id="accSearchInput" placeholder="Cari username akun..." aria-label="Cari username akun" />
+              </div>
+              <div class="status-chips-row" id="accStatusChips" role="group" aria-label="Filter status akun">
+                <button type="button" class="btn-chip active" data-status-filter="ALL">Semua (<span class="mono" id="cntStatusAll">0</span>)</button>
+                <button type="button" class="btn-chip" data-status-filter="Terindikasi Bot / Anomali">Anomali (<span class="mono" id="cntStatusBot">0</span>)</button>
+                <button type="button" class="btn-chip" data-status-filter="Aktif Normal (>1 Komentar)">Normal (<span class="mono" id="cntStatusNorm">0</span>)</button>
+                <button type="button" class="btn-chip" data-status-filter="Data Tidak Cukup (1 Komentar)">Data Tidak Cukup (<span class="mono" id="cntStatusSingle">0</span>)</button>
+              </div>
+              <select id="accPlatformFilter" class="compact-select" aria-label="Filter berdasarkan platform">
+                <option value="ALL">Semua Platform</option>
+              </select>
+            </div>
+
+            <!-- Tabel Full-Width -->
+            <div class="table-section mt-12">
+              <div class="table-wrap" tabindex="0" aria-label="Tabel daftar prioritas audit akun">
+                <table id="tblAccounts">
+                  <thead>
+                    <tr>
+                      <th data-sort="Platform" aria-sort="none" tabindex="0">Platform <span class="sort-ind"></span></th>
+                      <th data-sort="Username" aria-sort="none" tabindex="0">Username <span class="sort-ind"></span></th>
+                      <th data-sort="jumlah_komentar" aria-sort="none" tabindex="0">Jml Komen <span class="sort-ind"></span></th>
+                      <th data-sort="rasio_duplikasi" aria-sort="none" tabindex="0">Duplikasi <span class="sort-ind"></span></th>
+                      <th data-sort="Skor_Anomali_IF" aria-sort="descending" tabindex="0">Skor IF <span class="sort-ind"></span></th>
+                      <th data-sort="Status_Akun" aria-sort="none" tabindex="0">Status Akun <span class="sort-ind"></span></th>
+                      <th data-sort="Sub_Profil_Perilaku" aria-sort="none" tabindex="0">Profil Perilaku <span class="sort-ind"></span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="empty-row"><td colspan="7">Belum ada data evaluasi akun.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pagination-bar" id="accPaginationBar">
+                <span class="muted-sm mono" id="accPageInfo">Menampilkan 0 akun</span>
+                <div class="mini-btn-row">
+                  <button type="button" id="btnAccPrevPage" class="btn-mini" disabled>← Sebelumnya</button>
+                  <button type="button" id="btnAccNextPage" class="btn-mini" disabled>Berikutnya →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: INTEGRASI DAN TREN (JALUR A x B) ==================== -->
+      <section id="tab-hybrid" class="tab-panel" role="tabpanel" aria-labelledby="navTabHybrid">
+        <div id="tab3ReuseBanner" class="reuse-banner hidden" role="region" aria-label="Gunakan hasil dari Tab 2">
+          <div class="reuse-banner-text">
+            <i data-lucide="link-2"></i>
+            <span>Berkas dari <strong>Tab 2 (Filter Bot)</strong> sudah tersedia di memori. Jalankan integrasi langsung tanpa mengunggah ulang.</span>
+          </div>
+          <button type="button" id="btnReuseTab2" class="btn-primary btn-sm">
+            <i data-lucide="play"></i> Gunakan hasil dari Tab 2
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <span class="section-kicker">KONFIRMASI SILANG JALUR A × JALUR B</span>
+              <h2>Komposisi Opini Publik: Sebelum vs Sesudah Penyaringan Bot</h2>
+              <p class="muted">Mengukur pergeseran opini publik memakai penyaringan akun dan model <span id="hybridModelName">Linear SVM (Calibrated)</span>.</p>
+            </div>
+            <div class="action-group">
+              <button type="button" id="btnHybridDemo" class="btn-primary btn-lg">
+                <i data-lucide="git-compare-arrows"></i><span>Jalankan Demo Integrasi</span>
+              </button>
+              <button type="button" id="btnHybridUpload" class="btn-secondary" disabled>
+                <i data-lucide="file-up"></i><span>Analisis File</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dropzone Besar Tab 3 -->
+          <div class="dropzone-box mt-14" id="dzHybrid" data-file-input="hybridCsvFile" data-action-btn="btnHybridUpload" tabindex="0" role="button" aria-label="Area unggah file CSV atau XLSX untuk analisis integrasi">
+            <input type="file" id="hybridCsvFile" accept=".csv,.xlsx" class="sr-only-file" />
+            <div class="dz-prompt" id="dzHybridPrompt">
+              <i data-lucide="upload-cloud" class="dz-icon"></i>
+              <div>
+                <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih berkas</span>
+                <p class="muted-sm">Pratinjau 5 baris dan validasi kolom otomatis; data besar diproses bertahap dengan progres nyata.</p>
+              </div>
+            </div>
+            <div class="dz-preview hidden" id="dzHybridPreview"></div>
+          </div>
+
+          <!-- Inline Progress Panel Tab 3 -->
+          <div id="hybridInlineProgress" class="inline-progress-panel hidden mt-14" role="status" aria-live="polite"></div>
+
+          <div id="hybridMetricsRow" class="metrics-row hidden"></div>
+
+          <div id="hybridGlobalEmpty" class="styled-empty-state large mt-16">
+            <svg class="empty-svg lg" viewBox="0 0 180 100" fill="none" aria-hidden="true">
+              <rect x="14" y="18" width="54" height="64" rx="10" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.8" />
+              <rect x="112" y="18" width="54" height="64" rx="10" stroke="var(--accent)" stroke-width="1.8" fill="var(--accent)" fill-opacity="0.06" />
+              <path d="M74 50h30m0 0l-6-6m6 6l-6 6" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <h3>Siap Membandingkan Pergeseran Opini Publik</h3>
+            <ol class="empty-steps">
+              <li>Jalankan <strong>Demo Integrasi</strong> atau seret file CSV/XLSX ke area unggah.</li>
+              <li>Bandingkan bar 100% bertingkat berpasangan (Sebelum vs Sesudah) atau mode Slider.</li>
+              <li>Telusuri diagram Sankey full-width, tren waktu dengan volume, serta tabel delta.</li>
+            </ol>
+            <button type="button" class="btn-primary btn-lg mt-12" data-trigger-click="btnHybridDemo">
+              <i data-lucide="git-compare-arrows"></i><span>Jalankan Demo Integrasi</span>
+            </button>
+          </div>
+
+          <div id="hybridResultsArea" class="hybrid-story hidden">
+            <!-- 1. PERBANDINGAN SEBELUM / SESUDAH (Default: Paired 100% Stacked Bar; Opsional: Slider) -->
+            <div class="compare-toolbar mt-20">
+              <div class="compare-segmented" role="group" aria-label="Mode tampilan perbandingan sentimen">
+                <button type="button" id="btnModeCompare" class="btn-chip active">Bandingkan (Bar 100%)</button>
+                <button type="button" id="btnModeSlider" class="btn-chip">Slider Geser</button>
+                <button type="button" id="btnModeBefore" class="btn-chip">Sebelum</button>
+                <button type="button" id="btnModeAfter" class="btn-chip">Sesudah</button>
+              </div>
+              <button type="button" id="btnToggleHybridChartTable" class="btn-mini" aria-pressed="false">
+                <i data-lucide="table"></i> Lihat sebagai tabel
+              </button>
+            </div>
+
+            <!-- Judul Perbandingan di LUAR area slider agar tidak pernah terpotong garis -->
+            <div class="compare-external-header" id="compareExternalHeader">
+              <span class="pane-tag before" id="lblCompareBefore">Sebelum Filter Bot (n = 0)</span>
+              <span class="pane-tag after" id="lblCompareAfter">Sesudah Filter Bot (n = 0)</span>
+            </div>
+
+            <!-- Default Mode: Paired 100% Stacked Bar + Garis Penghubung antar Kelas -->
+            <div id="hybridPairedStage" class="chart-wrapper paired-stage">
+              <div id="pairedBarsRoot" class="paired-bars-root"></div>
+            </div>
+
+            <!-- Opsional Mode: Before/After Slider Aksesibel (tanpa judul di dalam stage) -->
+            <div class="compare-stage mode-slider hidden" id="hybridCompareStage">
+              <div class="compare-pane pane-before">
+                <div id="chartHybridBeforeEmpty" class="hidden"></div>
+                <div id="chartHybridBefore" class="chart-canvas"></div>
+              </div>
+              <div class="compare-pane pane-after" id="comparePaneAfter">
+                <div id="chartHybridAfterEmpty" class="hidden"></div>
+                <div id="chartHybridAfter" class="chart-canvas"></div>
+              </div>
+              <div class="compare-divider" id="compareDivider" aria-hidden="true">
+                <div class="divider-handle"><i data-lucide="move-horizontal"></i></div>
+              </div>
+              <div
+                id="compareSliderHandle"
+                class="compare-a11y-handle"
+                role="slider"
+                tabindex="0"
+                aria-label="Geser perbandingan sebelum dan sesudah penyaringan bot"
+                aria-valuemin="5"
+                aria-valuemax="95"
+                aria-valuenow="50"
+              ></div>
+              <input type="range" id="compareRangeInput" class="compare-range" min="5" max="95" value="50" aria-hidden="true" tabindex="-1" />
+            </div>
+
+            <!-- Single Donut View (Sebelum / Sesudah) -->
+            <div id="hybridMorphStage" class="chart-wrapper hidden">
+              <div id="chartHybridMorph" class="chart-canvas"></div>
+            </div>
+
+            <div id="hybridChartAltTable" class="alt-chart-table hidden mt-12"></div>
+
+            <!-- 2. DIAGRAM SANKEY FULL-WIDTH (tinggi >= 340px, bar bertingkat di < 720px) -->
+            <div class="chart-wrapper full-width-chart mt-20">
+              <div class="chart-top-bar">
+                <span class="sub-label"><i data-lucide="git-fork"></i> Diagram Alir Penyaringan Komentar (Total → Akun Bot Dikeluarkan → Dianalisis)</span>
+                <span class="muted-sm" id="sankeyModeHint">Arahkan kursor untuk menyorot satu alur</span>
+              </div>
+              <div id="chartHybridFlow" class="chart-canvas sankey-canvas"></div>
+            </div>
+
+            <!-- 3. GRAFIK TREN SENTIMEN FULL-WIDTH DI BAWAH SANKEY -->
+            <div class="chart-wrapper full-width-chart mt-20">
+              <div class="chart-top-bar">
+                <span class="sub-label"><i data-lucide="trending-up"></i> Tren Proporsi Sentimen Negatif dan Volume Komentar</span>
+                <div class="mini-btn-row">
+                  <div class="compare-segmented compact" id="trendGranularityGroup" role="group" aria-label="Pilih agregasi waktu tren">
+                    <button type="button" class="btn-chip active" data-gran="auto">Otomatis</button>
+                    <button type="button" class="btn-chip" data-gran="day">Harian</button>
+                    <button type="button" class="btn-chip" data-gran="week">Mingguan</button>
+                    <button type="button" class="btn-chip" data-gran="month">Bulanan</button>
+                  </div>
+                  <button type="button" id="btnResetTrendZoom" class="btn-mini">
+                    <i data-lucide="rotate-ccw"></i> Reset zoom
+                  </button>
+                </div>
+              </div>
+              <div id="hybridTrendEmpty" class="styled-empty-state compact hidden">
+                <p>Dataset tidak memiliki variasi kolom <code>Tanggal</code> yang memadai untuk membuat grafik tren waktu.</p>
+              </div>
+              <div id="chartHybridTrend" class="chart-canvas trend-canvas"></div>
+            </div>
+
+            <!-- 4. INSIGHT OTOMATIS + TABEL PERGESERAN -->
+            <div id="hybridInsightBanner" class="insight-banner mt-20" aria-live="polite"></div>
+
+            <div class="table-actions-bar mt-16">
+              <div>
+                <span class="sub-label"><i data-lucide="table-2"></i> Tabel Pergeseran Proporsi Sentimen</span>
+                <div class="delta-legend muted-sm">
+                  <span><strong style="color:var(--pos-text)">▲/▼</strong> Perubahan ke arah lebih positif</span> •
+                  <span><strong style="color:var(--neg-text)">▲/▼</strong> Perubahan ke arah lebih negatif</span> •
+                  <span><strong style="color:var(--net-text)">▲/▼</strong> Pergeseran netral</span>
+                </div>
+              </div>
+              <div class="mini-btn-row">
+                <button type="button" id="btnCopyInsight" class="btn-mini"><i data-lucide="copy"></i> Salin ringkasan</button>
+                <button type="button" id="btnExportHybridCsv" class="btn-mini"><i data-lucide="download"></i> Ekspor CSV</button>
+              </div>
+            </div>
+
+            <div class="table-wrap mt-12" tabindex="0" aria-label="Tabel pergeseran proporsi sentimen">
+              <table id="tblHybridShift">
+                <thead>
+                  <tr>
+                    <th>Kelas Sentimen</th>
+                    <th>Jumlah Sebelum</th>
+                    <th>Proporsi Sebelum</th>
+                    <th>Jumlah Sesudah</th>
+                    <th>Proporsi Sesudah</th>
+                    <th>Pergeseran (Poin %)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="empty-row"><td colspan="6">Belum ada data integrasi.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-grid">
+        <div class="footer-col">
+          <h4>Identitas Proyek</h4>
+          <p><strong>Dasbor Analisis Sentimen Opini Publik</strong> — Tugas Akhir <strong>AM552 Data Science of Information Systems</strong>, FTI UKSW, 2026.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Sumber Data dan Metode</h4>
+          <p>Korpus multi-platform (YouTube, Reddit, Kaskus). Klasifikasi Linear SVM (Calibrated) + TF-IDF serta penyaringan Isolation Forest + K-Means.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Batasan Metodologis</h4>
+          <p>Indikasi bot bersifat rekomendasi awal untuk audit manual. Akun dengan 1 komentar berstatus <em>Data Tidak Cukup</em>.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== DRAWER DETAIL AKUN (BOTTOM SHEET DI MOBILE) ==================== -->
+  <div id="accountDrawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="accountDrawer" class="account-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerAccountName">
+    <div class="drawer-drag-pill" aria-hidden="true"></div>
+    <div class="drawer-header">
+      <div>
+        <span class="section-kicker" id="drawerPlatform">PLATFORM</span>
+        <h3 id="drawerAccountName">@username</h3>
+      </div>
+      <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Tutup panel detail akun">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBodyContent"></div>
+  </aside>
+
+  <!-- ==================== TOAST STACK, TUR 4 LANGKAH & GLOSARIUM ==================== -->
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="tourModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="modal-card tour-card">
+      <div class="tour-header">
+        <span class="section-kicker" id="tourStepLabel">LANGKAH 1 DARI 4</span>
+        <button type="button" id="btnSkipTour" class="btn-link-sm">Lewati</button>
+      </div>
+      <h3 id="tourTitle" class="modal-title">Panduan Singkat Dasbor</h3>
+      <p id="tourBody" class="modal-message"></p>
+      <div class="tour-shortcuts-box" id="tourShortcutsBox">
+        <div class="shortcut-row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <span>Pindah Tab Dasbor</span></div>
+        <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span>Analisis Komentar</span></div>
+        <div class="shortcut-row"><kbd>T</kbd> <span>Tema Terang / Gelap</span></div>
+        <div class="shortcut-row"><kbd>?</kbd> <span>Panduan dan Pintasan</span></div>
+      </div>
+      <div class="tour-footer">
+        <button type="button" id="btnTourPrev" class="btn-outline">Kembali</button>
+        <button type="button" id="btnTourNext" class="btn-primary">Lanjut →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legacy IDs dipertahankan tersembunyi (tanpa backdrop-filter) demi kompatibilitas kontrak -->
+  <div id="loadingOverlay" class="hidden" aria-hidden="true">
+    <span id="loadingTitle"></span>
+    <span id="loadingStepText"></span>
+  </div>
+  <div id="statusModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div id="modalIcon" class="modal-icon success">✓</div>
+      <h3 id="modalTitle" class="modal-title">Status Analisis</h3>
+      <p id="modalMessage" class="modal-message"></p>
+      <button type="button" id="btnCloseModal" class="btn-primary modal-btn">Tutup</button>
+    </div>
+  </div>
+
+  <div id="glossaryTooltip" class="glossary-popover hidden" role="tooltip"></div>
+  <div id="mainViewRoot" class="sr-only-file" aria-hidden="true"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

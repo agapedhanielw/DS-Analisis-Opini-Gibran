@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.zip
+.vscode/
+scraping_scripts/
+data scraping/
+Ketentuan/
+fix_struktur.py
