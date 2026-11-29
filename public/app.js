@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MODUL 0: KONSTANTA, FORMATTER id-ID, STATE MEMORI (IN-MEMORY ONLY)
+   MODUL 0: FONDASI, FORMATTER id-ID & STATE MEMORI (IN-MEMORY ONLY)
    ========================================================================== */
 const SENTIMENT_COLORS = { Positif: "#2A9D8F", Negatif: "#E5604D", Netral: "#6B8CAE" };
 const ACCOUNT_COLORS = {
@@ -27,6 +27,9 @@ function fmtBytes(bytes) {
   if (bytes < 1024 * 1024) return `${fmtDec(bytes / 1024, 1)} KB`;
   return `${fmtDec(bytes / (1024 * 1024), 2)} MB`;
 }
+
+const isMobileViewport = () => window.innerWidth < 768;
+const isTabletViewport = () => window.innerWidth >= 768 && window.innerWidth < 1100;
 
 const EXAMPLE_POOL = {
   Positif: [
@@ -63,7 +66,7 @@ const COL_ALIASES = {
 };
 
 // State in-memory (tanpa storage browser)
-let currentView = "landing"; // "landing" | "dashboard"
+let currentView = "landing";
 let currentTheme = "light";
 let activeTabId = "tab-sentimen";
 let selectedModelName = null;
@@ -72,11 +75,9 @@ const ECHARTS_MAP = new Map();
 const tabScrollMemory = { "tab-sentimen": 0, "tab-bot": 0, "tab-hybrid": 0 };
 const tabDataReady = { "tab-sentimen": false, "tab-bot": false, "tab-hybrid": false };
 
-// Parsed uploaded file cache per dropzone
 const parsedFilesCache = { batch: null, bot: null, hybrid: null };
-let lastSharedSource = null; // { kind: "demo" | "parsed", payload: ... }
+let lastSharedSource = null;
 
-// Cached results (pindah tab tidak mengulang proses)
 let lastSingleData = null;
 let lastBatchSentData = [];
 let lastBatchMeta = null;
@@ -86,7 +87,6 @@ let lastHybridData = null;
 let lastHybridBase = null;
 let lastProbValues = { Positif: 0, Netral: 0, Negatif: 0 };
 
-// Tab 1 History + Batch Table state
 let analysisHistory = [];
 let compareSelectedIdx = new Set();
 let liveInputStableSince = 0;
@@ -96,23 +96,22 @@ let batchSortState = { key: "Confidence", dir: "desc" };
 let batchCurrentPage = 1;
 const BATCH_PAGE_SIZE = 15;
 
-// Tab 2 Table + Scatter state
 let auditFlaggedAccounts = new Set();
 let accountSortState = { key: "Skor_Anomali_IF", dir: "desc" };
 let accFilterStatus = "ALL";
 let accFilterPlatform = "ALL";
 let accSearchQuery = "";
 let accBrushSelectedIds = null;
+let mobileBrushActive = false;
 let accCurrentPage = 1;
 const ACC_PAGE_SIZE = 20;
 let hoveredAccountId = null;
 
-// Tab 3 View & Trend state
-let hybridViewMode = "compare"; // "compare" | "slider" | "before" | "after"
-let trendGranularity = "auto"; // "auto" | "day" | "week" | "month"
+let hybridViewMode = "compare";
+let trendGranularity = "auto";
 let activeTrendInstance = null;
+let trendZoomRange = { start: 0, end: 100 };
 
-// Timers & controllers
 let livePredictTimer = null;
 let thresholdDebounceTimer = null;
 let simRiskTimer = null;
@@ -138,12 +137,20 @@ function getThreshold() {
   return parseFloat(document.getElementById("thresholdSlider").value);
 }
 
+function setBodyScrollLocked(locked) {
+  document.body.style.overflow = locked ? "hidden" : "";
+}
+
+function autoSizeExampleBox() {
+  const el = document.getElementById("examplePreviewBox");
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${Math.max(82, el.scrollHeight + 4)}px`;
+}
+
 async function yieldToBrowser() {
-  if (typeof scheduler !== "undefined" && typeof scheduler.yield === "function") {
-    await scheduler.yield();
-  } else {
-    await new Promise((r) => setTimeout(r, 0));
-  }
+  if (typeof scheduler !== "undefined" && typeof scheduler.yield === "function") await scheduler.yield();
+  else await new Promise((r) => setTimeout(r, 0));
 }
 
 function animateCountUp(el, targetValue, decimals = 0, suffix = "") {
@@ -155,7 +162,7 @@ function animateCountUp(el, targetValue, decimals = 0, suffix = "") {
   const fmt = (v) => (decimals > 0 ? fmtDec(v, decimals) + suffix : fmtInt(v) + suffix);
   if (REDUCED_MOTION) { el.textContent = fmt(end); return; }
   const start = performance.now();
-  const dur = 520;
+  const dur = 500;
   function tick(now) {
     const t = Math.min((now - start) / dur, 1);
     const eased = 1 - Math.pow(1 - t, 3);
@@ -169,7 +176,7 @@ function animateNumberBetween(el, fromVal, toVal) {
   if (!el) return;
   if (REDUCED_MOTION) { el.textContent = fmtPct(toVal); return; }
   const start = performance.now();
-  const dur = 400;
+  const dur = 380;
   function tick(now) {
     const t = Math.min((now - start) / dur, 1);
     const eased = 1 - Math.pow(1 - t, 3);
@@ -180,7 +187,7 @@ function animateNumberBetween(el, fromVal, toVal) {
 }
 
 /* ==========================================================================
-   MODUL: ECHARTS HELPER & TEMA TERPUSAT (SATU LIBRARY UNTUK SEMUA GRAFIK)
+   MODUL: CHART RESPONSIF (ECHARTS + RESIZEOBSERVER + ORIENTATIONCHANGE)
    ========================================================================== */
 function getThemeColors() {
   const dark = currentTheme === "dark";
@@ -199,14 +206,22 @@ function getThemeColors() {
 function getThemedTooltipBase() {
   const tc = getThemeColors();
   return {
+    confine: true,
     backgroundColor: tc.surface,
     borderColor: tc.border,
     borderWidth: 1,
     padding: [10, 12],
     textStyle: { color: tc.text, fontFamily: "Inter, sans-serif", fontSize: 13 },
-    extraCssText: "border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.18);",
+    extraCssText: "border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.20); max-width:90vw; white-space:normal;",
   };
 }
+
+const chartResizeObserver = typeof ResizeObserver !== "undefined"
+  ? new ResizeObserver(() => {
+      clearTimeout(resizeDebounce);
+      resizeDebounce = setTimeout(handleViewportChange, 150);
+    })
+  : null;
 
 function getChartInstance(domId) {
   const el = document.getElementById(domId);
@@ -215,6 +230,7 @@ function getChartInstance(domId) {
   if (!inst || inst.isDisposed()) {
     inst = window.echarts.init(el, null, { renderer: "canvas" });
     ECHARTS_MAP.set(domId, inst);
+    if (chartResizeObserver) chartResizeObserver.observe(el);
   }
   return inst;
 }
@@ -229,17 +245,25 @@ function resizeAllCharts() {
 }
 
 let resizeDebounce;
+function handleViewportChange() {
+  updateTabPill();
+  autoSizeExampleBox();
+  resizeAllCharts();
+  if (lastBatchSentData.length) renderBatchTable();
+  if (lastAccountsData.length) { renderAccountsScatter(); renderAccountsTable(); }
+  if (lastHybridData) renderHybridFlow(lastHybridData);
+}
+
 window.addEventListener("resize", () => {
   clearTimeout(resizeDebounce);
-  resizeDebounce = setTimeout(() => {
-    updateTabPill();
-    resizeAllCharts();
-    if (lastHybridData) renderHybridFlow(lastHybridData);
-  }, 140);
+  resizeDebounce = setTimeout(handleViewportChange, 150);
+});
+window.addEventListener("orientationchange", () => {
+  setTimeout(handleViewportChange, 220);
 });
 
 /* ==========================================================================
-   MODUL: TOAST, GLOSARIUM & COMPATIBILITY WRAPPERS
+   MODUL: TOAST & GLOSARIUM (HOVER + TAP + FOKUS)
    ========================================================================== */
 function showToast(message, type = "info", undoCallback = null, durationMs = 4000) {
   const stack = document.getElementById("toastStack");
@@ -263,7 +287,6 @@ function showToast(message, type = "info", undoCallback = null, durationMs = 400
   }, durationMs);
 }
 
-// Legacy compatibility stubs (tanpa blur layar penuh)
 function showLoading() {}
 async function hideLoading() {}
 function showPopup(type, title, message) { showToast(`${title}: ${message}`, type === "error" ? "error" : "success"); }
@@ -273,34 +296,46 @@ document.getElementById("btnCloseModal")?.addEventListener("click", closePopup);
 (function initGlossaryTooltips() {
   const tip = document.getElementById("glossaryTooltip");
   if (!tip) return;
+  let activeTarget = null;
   function showTip(target) {
     const text = target.dataset.tipText || GLOSSARY_TERMS[target.dataset.glossary];
     if (!text) return;
+    activeTarget = target;
     tip.textContent = text;
     tip.classList.remove("hidden");
     const r = target.getBoundingClientRect();
     const tw = tip.offsetWidth || 260;
     const left = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left + r.width / 2 - tw / 2));
-    const top = r.top > 90 ? r.top - tip.offsetHeight - 8 : r.bottom + 8;
+    const top = r.top > 96 ? r.top - tip.offsetHeight - 8 : r.bottom + 8;
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
   }
-  const hideTip = () => tip.classList.add("hidden");
+  function hideTip() { activeTarget = null; tip.classList.add("hidden"); }
+
   document.addEventListener("mouseover", (e) => { const el = e.target.closest("[data-glossary], [data-tip-text]"); if (el) showTip(el); });
   document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-glossary], [data-tip-text]")) hideTip(); });
   document.addEventListener("focusin", (e) => { const el = e.target.closest("[data-glossary], [data-tip-text]"); if (el) showTip(el); });
   document.addEventListener("focusout", (e) => { if (e.target.closest("[data-glossary], [data-tip-text]")) hideTip(); });
+  // Tap support untuk perangkat layar sentuh
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-glossary], [data-tip-text]");
+    if (el) {
+      if (activeTarget === el && !tip.classList.contains("hidden")) hideTip();
+      else showTip(el);
+    } else if (!tip.classList.contains("hidden")) {
+      hideTip();
+    }
+  });
 })();
 
 /* ==========================================================================
-   MODUL: ROUTING HASH (#/ vs #/app/tab-1..3) & TEMA TERANG / GELAP
+   MODUL: HEADER, MENU MOBILE "...", THRESHOLD SHEET & NAVIGASI
    ========================================================================== */
 function applyTheme(theme) {
   currentTheme = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", currentTheme);
   document.querySelectorAll(".icon-moon").forEach((el) => el.classList.toggle("hidden", currentTheme === "dark"));
   document.querySelectorAll(".icon-sun").forEach((el) => el.classList.toggle("hidden", currentTheme !== "dark"));
-  // Render ulang seluruh chart ECharts agar warna tema tersinkron
   if (lastBatchMeta) renderBatchDonut(lastBatchMeta);
   if (lastAccountsData.length) { renderAccountsScatter(); renderAccountFunnel(lastAccountsSummary); }
   if (lastHybridData) renderHybridAllCharts(lastHybridData);
@@ -313,6 +348,259 @@ document.querySelectorAll(".theme-toggle-btn").forEach((btn) => {
   });
 });
 
+// Mobile More Bottom Sheet ("...")
+const btnMobileMoreMenu = document.getElementById("btnMobileMoreMenu");
+const mobileMoreSheet = document.getElementById("mobileMoreSheet");
+const mobileMoreBackdrop = document.getElementById("mobileMoreBackdrop");
+
+function openMobileMoreSheet() {
+  closeThresholdPopover();
+  mobileMoreBackdrop.classList.remove("hidden");
+  mobileMoreSheet.classList.remove("hidden");
+  btnMobileMoreMenu.setAttribute("aria-expanded", "true");
+  setBodyScrollLocked(true);
+  document.getElementById("btnCloseMobileMore").focus();
+}
+function closeMobileMoreSheet() {
+  if (mobileMoreSheet.classList.contains("hidden")) return;
+  mobileMoreSheet.classList.add("hidden");
+  mobileMoreBackdrop.classList.add("hidden");
+  btnMobileMoreMenu.setAttribute("aria-expanded", "false");
+  setBodyScrollLocked(false);
+}
+
+btnMobileMoreMenu.addEventListener("click", openMobileMoreSheet);
+document.getElementById("btnCloseMobileMore").addEventListener("click", closeMobileMoreSheet);
+mobileMoreBackdrop.addEventListener("click", closeMobileMoreSheet);
+document.getElementById("btnMobileSheetHome").addEventListener("click", (e) => {
+  e.preventDefault();
+  closeMobileMoreSheet();
+  showView("landing");
+});
+document.getElementById("btnMobileSheetHelp").addEventListener("click", () => {
+  closeMobileMoreSheet();
+  openTourModal(0);
+});
+
+// Model Switcher (Desktop/Tablet Dropdown + Mobile Sheet List)
+const modelStatusBtn = document.getElementById("modelStatusPill");
+const modelDropdownMenu = document.getElementById("modelDropdownMenu");
+const closeModelDropdown = () => { modelDropdownMenu.classList.add("hidden"); modelStatusBtn.setAttribute("aria-expanded", "false"); };
+modelStatusBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = modelDropdownMenu.classList.contains("hidden");
+  modelDropdownMenu.classList.toggle("hidden", !open);
+  modelStatusBtn.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", (e) => { if (!modelDropdownMenu.contains(e.target) && !modelStatusBtn.contains(e.target)) closeModelDropdown(); });
+
+function updateActiveModelUI(m) {
+  if (!m) return;
+  selectedModelName = m.name;
+  const f1Txt = m.test_macro_f1 != null ? fmtDec(m.test_macro_f1, 4) : "-";
+  document.getElementById("modelPillLabel").textContent = `${m.name} (${f1Txt})`;
+  const mFull = document.getElementById("mobileFullModelLabel");
+  if (mFull) mFull.textContent = `${m.name}, Macro F1 ${f1Txt}`;
+  const hybM = document.getElementById("hybridModelName");
+  if (hybM) hybM.textContent = m.name;
+  renderModelDropdownOptions();
+  syncLandingKpis();
+}
+
+function buildModelOptionHtml(m, idx) {
+  const sel = m.name === selectedModelName;
+  return `
+    <button type="button" class="model-option-btn ${sel ? "selected" : ""}" role="menuitemradio" aria-checked="${sel}" data-model-idx="${idx}">
+      <div>
+        <div class="model-opt-title"><span>${escapeHtml(m.name)}</span>${m.is_best ? '<span class="model-best-tag">TERBAIK</span>' : ""}</div>
+        <div class="model-opt-meta">Macro F1: ${fmtDec(m.test_macro_f1, 4)} • Acc: ${m.test_accuracy != null ? fmtPct(m.test_accuracy * 100) : "-"}</div>
+      </div>
+      ${sel ? '<i data-lucide="check" class="model-opt-check"></i>' : ""}
+    </button>`;
+}
+
+function renderModelDropdownOptions() {
+  const html = availableModelsList.map(buildModelOptionHtml).join("");
+  ["modelDropdownList", "mobileModelList"].forEach((targetId) => {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    el.innerHTML = html;
+    el.querySelectorAll(".model-option-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const chosen = availableModelsList[Number(btn.dataset.modelIdx)];
+        if (!chosen) return;
+        const changed = chosen.name !== selectedModelName;
+        updateActiveModelUI(chosen);
+        closeModelDropdown();
+        closeMobileMoreSheet();
+        if (changed) {
+          showToast(`Model aktif diganti ke ${chosen.name}.`, "info", null, 2200);
+          const curTxt = document.getElementById("singleCommentInput").value.trim();
+          if (lastSingleData && curTxt) await executeSinglePrediction(curTxt, { saveHistory: true, silent: true });
+        }
+      });
+    });
+  });
+  refreshIcons();
+}
+
+async function initHealth() {
+  try {
+    const res = await fetch("/api/health");
+    const data = await res.json();
+    if (data.status === "ok") {
+      const f1 = data.metrics?.jalur_b_test_macro_f1_80_20 ?? null;
+      const acc = data.metrics?.jalur_b_test_accuracy_80_20 ?? null;
+      const defName = data.model_sentimen || "Linear SVM (Calibrated)";
+      availableModelsList = Array.isArray(data.available_models) && data.available_models.length
+        ? data.available_models
+        : [{ name: defName, test_macro_f1: f1, test_accuracy: acc, is_best: true }];
+      updateActiveModelUI(availableModelsList.find((m) => m.name === defName) || availableModelsList[0]);
+    }
+  } catch {
+    document.getElementById("modelPillLabel").textContent = "Backend belum aktif";
+    const dot = document.getElementById("mobileModelDot");
+    if (dot) dot.style.background = "var(--neg)";
+  }
+}
+
+// Threshold Popover (Desktop/Tablet) & Bottom Sheet (Mobile)
+const btnSettingsToggle = document.getElementById("btnSettingsToggle");
+const thresholdPopover = document.getElementById("thresholdPopover");
+const thresholdBackdrop = document.getElementById("thresholdBackdrop");
+const thresholdSlider = document.getElementById("thresholdSlider");
+
+function openThresholdPopover() {
+  closeMobileMoreSheet();
+  thresholdPopover.classList.remove("hidden");
+  btnSettingsToggle.setAttribute("aria-expanded", "true");
+  if (isMobileViewport()) {
+    thresholdBackdrop.classList.remove("hidden");
+    setBodyScrollLocked(true);
+    thresholdSlider.focus();
+  }
+}
+
+function closeThresholdPopover() {
+  if (thresholdPopover.classList.contains("hidden")) return;
+  thresholdPopover.classList.add("hidden");
+  thresholdBackdrop.classList.add("hidden");
+  btnSettingsToggle.setAttribute("aria-expanded", "false");
+  setBodyScrollLocked(false);
+}
+
+btnSettingsToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (thresholdPopover.classList.contains("hidden")) openThresholdPopover();
+  else closeThresholdPopover();
+});
+thresholdBackdrop.addEventListener("click", closeThresholdPopover);
+document.getElementById("btnCloseThresholdMobile").addEventListener("click", closeThresholdPopover);
+document.addEventListener("click", (e) => {
+  if (!isMobileViewport() && !thresholdPopover.contains(e.target) && !btnSettingsToggle.contains(e.target)) {
+    closeThresholdPopover();
+  }
+});
+
+function setThresholdValue(val) {
+  const num = Math.min(0.80, Math.max(0.25, Number(val)));
+  thresholdSlider.value = num.toFixed(2);
+  document.getElementById("thresholdVal").textContent = fmtDec(num, 2);
+  document.getElementById("thresholdBadge").textContent = fmtDec(num, 2);
+  clearTimeout(thresholdDebounceTimer);
+  thresholdDebounceTimer = setTimeout(() => applyThresholdLive(num), 150);
+}
+
+thresholdSlider.addEventListener("input", (e) => setThresholdValue(e.target.value));
+document.getElementById("btnResetThreshold").addEventListener("click", () => {
+  setThresholdValue(0.45);
+  showToast("Threshold dikembalikan ke 0,45.", "info", null, 2000);
+});
+document.querySelectorAll(".slider-tick-row [data-tick]").forEach((el) => {
+  el.addEventListener("click", () => setThresholdValue(el.dataset.tick));
+});
+
+function showThresholdDeltaChip(txt) {
+  const c = document.getElementById("thresholdDeltaChip");
+  const sd = document.getElementById("thresholdSheetDelta");
+  if (c) {
+    if (!txt) c.classList.add("hidden");
+    else { c.textContent = txt; c.classList.remove("hidden"); }
+  }
+  if (sd) {
+    if (!txt) sd.classList.add("hidden");
+    else { sd.textContent = txt; sd.classList.remove("hidden"); }
+  }
+}
+
+function applyThresholdLive(th) {
+  if (lastSingleData) updateGaugeThresholdVisual(th, lastSingleData.confidence);
+  if (lastBatchSentData.length) {
+    const baseLow = lastBatchSentData.filter((r) => r.Confidence < 0.45).length;
+    const curLow = lastBatchSentData.filter((r) => r.Confidence < th).length;
+    const diff = curLow - baseLow;
+    if (activeTabId === "tab-sentimen") showThresholdDeltaChip(diff !== 0 ? `perubahan: ${diff > 0 ? "+" : ""}${fmtInt(diff)} tinjauan` : "");
+    renderBatchTable();
+  }
+  if (lastAccountsData.length && activeTabId === "tab-bot") {
+    const offset = (th - 0.45) * 0.25;
+    const baseBots = lastAccountsData.filter((a) => a.Status_Akun === "Terindikasi Bot / Anomali").length;
+    const adjBots = lastAccountsData.filter((a) => a.Skor_Anomali_IF != null && a.Skor_Anomali_IF > offset).length;
+    const diff = adjBots - baseBots;
+    showThresholdDeltaChip(diff !== 0 ? `perubahan: ${diff > 0 ? "+" : ""}${fmtInt(diff)} akun` : "");
+    renderAccountsScatter();
+  }
+  if (lastHybridBase && activeTabId === "tab-hybrid") recomputeHybridWithThreshold(th);
+}
+
+// Tab Navigasi & Routing
+function updateTabPill() {
+  const activeBtn = document.querySelector(".tab-btn.active");
+  const pill = document.getElementById("tabSlidingPill");
+  if (!activeBtn || !pill || isMobileViewport()) return;
+  pill.style.width = `${activeBtn.offsetWidth}px`;
+  pill.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
+}
+
+function updateTabDoneIndicators() {
+  document.getElementById("stepDone1")?.classList.toggle("hidden", !tabDataReady["tab-sentimen"]);
+  document.getElementById("stepDone2")?.classList.toggle("hidden", !tabDataReady["tab-bot"]);
+  document.getElementById("stepDone3")?.classList.toggle("hidden", !tabDataReady["tab-hybrid"]);
+
+  const reuseBanner = document.getElementById("tab3ReuseBanner");
+  if (reuseBanner) {
+    reuseBanner.classList.toggle("hidden", !(activeTabId === "tab-hybrid" && tabDataReady["tab-bot"] && !lastHybridData && Boolean(lastSharedSource)));
+  }
+}
+
+function switchTab(tabBtn, skipHash = false) {
+  if (!tabBtn) return;
+  tabScrollMemory[activeTabId] = window.scrollY || 0;
+  activeTabId = tabBtn.dataset.tab;
+
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    const isAct = b === tabBtn;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-selected", isAct ? "true" : "false");
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+  document.getElementById(activeTabId)?.classList.add("active");
+
+  updateTabPill();
+  updateTabDoneIndicators();
+  if (!skipHash && tabBtn.dataset.route) history.replaceState(null, "", `#/app/${tabBtn.dataset.route}`);
+  window.scrollTo({ top: tabScrollMemory[activeTabId] || 0, behavior: "auto" });
+  setTimeout(() => { autoSizeExampleBox(); resizeAllCharts(); }, 80);
+}
+
+document.querySelectorAll(".tab-btn").forEach((btn, idx, list) => {
+  btn.addEventListener("click", () => switchTab(btn));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); const n = list[(idx + 1) % list.length]; n.focus(); switchTab(n); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); const p = list[(idx - 1 + list.length) % list.length]; p.focus(); switchTab(p); }
+  });
+});
+
 function showView(viewName, routeTab = null, skipHash = false) {
   const land = document.getElementById("landingView");
   const dash = document.getElementById("dashboardView");
@@ -322,11 +610,7 @@ function showView(viewName, routeTab = null, skipHash = false) {
   if (viewName === "landing") {
     dash.classList.add("hidden");
     land.classList.remove("hidden");
-    if (switching) {
-      land.classList.remove("entering");
-      void land.offsetWidth;
-      land.classList.add("entering");
-    }
+    if (switching) { land.classList.remove("entering"); void land.offsetWidth; land.classList.add("entering"); }
     if (!skipHash) history.replaceState(null, "", "#/");
     window.scrollTo({ top: 0, behavior: "auto" });
     syncLandingKpis();
@@ -335,11 +619,7 @@ function showView(viewName, routeTab = null, skipHash = false) {
     landingEngine.pause();
     land.classList.add("hidden");
     dash.classList.remove("hidden");
-    if (switching) {
-      dash.classList.remove("entering");
-      void dash.offsetWidth;
-      dash.classList.add("entering");
-    }
+    if (switching) { dash.classList.remove("entering"); void dash.offsetWidth; dash.classList.add("entering"); }
     const targetTab = routeTab || "tab-1";
     const btn = document.querySelector(`.tab-btn[data-route="${targetTab}"]`) || document.getElementById("navTabSentimen");
     switchTab(btn, skipHash);
@@ -348,40 +628,27 @@ function showView(viewName, routeTab = null, skipHash = false) {
 
 function handleHashRoute() {
   const raw = (window.location.hash || "#/").replace(/^#/, "");
-  if (raw.startsWith("/app/")) {
-    const slug = raw.replace("/app/", "").trim() || "tab-1";
-    showView("dashboard", slug, true);
-  } else if (raw === "tab-1" || raw === "tab-2" || raw === "tab-3") {
-    showView("dashboard", raw, true);
-  } else {
-    showView("landing", null, true);
-  }
+  if (raw.startsWith("/app/")) showView("dashboard", raw.replace("/app/", "").trim() || "tab-1", true);
+  else if (raw === "tab-1" || raw === "tab-2" || raw === "tab-3") showView("dashboard", raw, true);
+  else showView("landing", null, true);
 }
 window.addEventListener("hashchange", handleHashRoute);
 
 document.querySelectorAll("[data-enter-dashboard]").forEach((el) => {
-  el.addEventListener("click", (e) => {
-    e.preventDefault();
-    showView("dashboard", el.dataset.enterDashboard || "tab-1");
-  });
+  el.addEventListener("click", (e) => { e.preventDefault(); showView("dashboard", el.dataset.enterDashboard || "tab-1"); });
 });
 document.querySelectorAll("#btnBackHome, #btnHeaderHome").forEach((el) => {
-  el.addEventListener("click", (e) => {
-    e.preventDefault();
-    showView("landing");
-  });
+  el.addEventListener("click", (e) => { e.preventDefault(); showView("landing"); });
 });
 document.querySelectorAll("[data-scroll-to]").forEach((el) => {
   el.addEventListener("click", (e) => {
     e.preventDefault();
-    const target = document.getElementById(el.dataset.scrollTo);
-    if (target) target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth" });
+    document.getElementById(el.dataset.scrollTo)?.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth" });
   });
 });
 document.querySelectorAll("[data-landing-demo]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    const mode = btn.dataset.landingDemo;
-    if (mode === "accounts") {
+    if (btn.dataset.landingDemo === "accounts") {
       showView("dashboard", "tab-2");
       setTimeout(() => document.getElementById("btnAccDemo").click(), 180);
     } else {
@@ -392,7 +659,7 @@ document.querySelectorAll("[data-landing-demo]").forEach((btn) => {
 });
 
 /* ==========================================================================
-   MODUL: LANDING PAGE — 4-LAYER PARALLAX, REACTIVE NODE CANVAS, REVEAL & SCROLLY
+   MODUL: LANDING PAGE ENGINE (PARALLAX, CANVAS <=22 NODE DI HP, REVEAL)
    ========================================================================== */
 const landingEngine = (function initLandingEngine() {
   const hero = document.getElementById("landingHero");
@@ -407,37 +674,41 @@ const landingEngine = (function initLandingEngine() {
   let rafId = null;
   let nodes = [];
   let cursor = { x: -999, y: -999 };
-  const NODE_COUNT = 54;
-
   const ctx = canvas ? canvas.getContext("2d") : null;
 
   function buildNodes() {
     if (!canvas) return;
-    nodes = Array.from({ length: NODE_COUNT }, (_, i) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      vx: (Math.random() - 0.5) * 0.34,
-      vy: (Math.random() - 0.5) * 0.34,
-      r: 2.3 + Math.random() * 2.2,
+    const count = isMobileViewport() ? 20 : 52;
+    const w = canvas.clientWidth || 360;
+    const h = canvas.clientHeight || 500;
+    nodes = Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.32,
+      vy: (Math.random() - 0.5) * 0.32,
+      r: 2.3 + Math.random() * 2.0,
       phase: Math.random() * Math.PI * 2,
-      kind: i < 7 ? "bot" : i < 22 ? "Positif" : i < 38 ? "Netral" : "Negatif",
+      kind: i < Math.ceil(count * 0.14) ? "bot" : i < Math.ceil(count * 0.42) ? "Positif" : i < Math.ceil(count * 0.72) ? "Netral" : "Negatif",
     }));
   }
 
   function resizeCanvas() {
     if (!canvas || !hero) return;
     const r = hero.getBoundingClientRect();
-    canvas.width = Math.max(300, Math.floor(r.width));
-    canvas.height = Math.max(300, Math.floor(r.height));
-    if (!nodes.length) buildNodes();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(r.width * dpr));
+    canvas.height = Math.max(300, Math.floor(r.height * dpr));
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildNodes();
   }
 
   function drawCanvas(ts) {
-    if (!ctx || paused || !heroVisible || currentView !== "landing") {
+    if (!ctx || paused || !heroVisible || currentView !== "landing" || document.hidden) {
       rafId = null;
       return;
     }
-    const w = canvas.width, h = canvas.height;
+    const w = canvas.clientWidth || 360;
+    const h = canvas.clientHeight || 500;
     ctx.clearRect(0, 0, w, h);
     const lineRgb = currentTheme === "dark" ? "248,250,252" : "26,26,46";
 
@@ -449,30 +720,23 @@ const landingEngine = (function initLandingEngine() {
         if (n.y < 0 || n.y > h) n.vy *= -1;
         const dx = cursor.x - n.x, dy = cursor.y - n.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 14 && dist < 130) { n.x += (dx / dist) * 0.24; n.y += (dy / dist) * 0.24; }
+        if (dist > 14 && dist < 125) { n.x += (dx / dist) * 0.22; n.y += (dy / dist) * 0.22; }
       }
       for (let j = i + 1; j < nodes.length; j++) {
         const m = nodes[j];
         const d = Math.hypot(n.x - m.x, n.y - m.y);
-        if (d < 108) {
+        if (d < 105) {
           ctx.beginPath();
-          ctx.strokeStyle = `rgba(${lineRgb}, ${(1 - d / 108) * 0.14})`;
+          ctx.strokeStyle = `rgba(${lineRgb}, ${(1 - d / 105) * 0.14})`;
           ctx.lineWidth = 1;
           ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke();
         }
-      }
-      const dc = Math.hypot(n.x - cursor.x, n.y - cursor.y);
-      if (dc < 135) {
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(217,119,6,${(1 - dc / 135) * 0.32})`;
-        ctx.lineWidth = 1.1;
-        ctx.moveTo(n.x, n.y); ctx.lineTo(cursor.x, cursor.y); ctx.stroke();
       }
       const col = n.kind === "bot" || n.kind === "Negatif" ? "#E5604D" : n.kind === "Positif" ? "#2A9D8F" : "#6B8CAE";
       if (n.kind === "bot" && !REDUCED_MOTION) {
         const pulse = (Math.sin(ts * 0.004 + n.phase) + 1) * 0.5;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r + 3 + pulse * 4, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, n.r + 3 + pulse * 3.5, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(229,96,77,${(0.22 * (1 - pulse)).toFixed(3)})`;
         ctx.fill();
       }
@@ -487,10 +751,15 @@ const landingEngine = (function initLandingEngine() {
   }
 
   function startCanvas() {
-    if (!rafId && !paused && heroVisible && currentView === "landing") {
+    if (!rafId && !paused && heroVisible && currentView === "landing" && !document.hidden) {
       rafId = requestAnimationFrame(drawCanvas);
     }
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) paused = true;
+    else if (currentView === "landing") { paused = false; startCanvas(); }
+  });
 
   if (hero) {
     hero.addEventListener("pointermove", (e) => {
@@ -503,14 +772,13 @@ const landingEngine = (function initLandingEngine() {
     if ("IntersectionObserver" in window) {
       new IntersectionObserver((entries) => {
         heroVisible = entries[0]?.isIntersecting ?? false;
-        layers.forEach((l) => l.classList.toggle("active-will-change", heroVisible && !REDUCED_MOTION && window.innerWidth >= 768));
+        layers.forEach((l) => l.classList.toggle("active-will-change", heroVisible && !REDUCED_MOTION && !isMobileViewport()));
         if (miniNav) miniNav.classList.toggle("visible", !heroVisible && currentView === "landing");
         if (heroVisible) startCanvas();
       }, { threshold: 0.05 }).observe(hero);
     }
   }
 
-  // Satu scroll listener pasif dengan rAF untuk parallax 4 lapis, fade teks hero, dan progress bar
   let scrollQueued = false;
   window.addEventListener("scroll", () => {
     if (currentView !== "landing" || scrollQueued) return;
@@ -521,7 +789,7 @@ const landingEngine = (function initLandingEngine() {
       const maxDoc = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
       if (scrollBar) scrollBar.style.transform = `scaleX(${Math.min(1, y / maxDoc).toFixed(4)})`;
 
-      if (!REDUCED_MOTION && heroVisible && window.innerWidth >= 768) {
+      if (!REDUCED_MOTION && heroVisible && !isMobileViewport()) {
         layers.forEach((l) => {
           const sp = parseFloat(l.dataset.speed || "0.2");
           l.style.transform = `translate3d(0, ${(y * sp).toFixed(1)}px, 0)`;
@@ -536,23 +804,18 @@ const landingEngine = (function initLandingEngine() {
     });
   }, { passive: true });
 
-  // Fade-in Reveal Observer (threshold 0.15, rootMargin -10% bawah, sekali jalan)
   const revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && !REDUCED_MOTION) {
     const revIo = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add("is-visible");
-          revIo.unobserve(e.target);
-        }
+        if (e.isIntersecting) { e.target.classList.add("is-visible"); revIo.unobserve(e.target); }
       });
-    }, { threshold: 0.15, rootMargin: "0px 0px -10% 0px" });
+    }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
     revealEls.forEach((el) => revIo.observe(el));
   } else {
     revealEls.forEach((el) => el.classList.add("is-visible"));
   }
 
-  // Scrollytelling Sticky 4 Langkah Cara Kerja
   const stepCards = document.querySelectorAll("[data-scrolly-step]");
   if ("IntersectionObserver" in window && stepCards.length) {
     const scIo = new IntersectionObserver((entries) => {
@@ -564,7 +827,7 @@ const landingEngine = (function initLandingEngine() {
         const ind = document.getElementById("scrollyStepIndicator");
         if (ind) ind.textContent = `Langkah ${stepNum} / 4`;
       });
-    }, { threshold: 0.55 });
+    }, { threshold: 0.5 });
     stepCards.forEach((c) => scIo.observe(c));
   }
 
@@ -591,13 +854,11 @@ function syncLandingKpis() {
     animateCountUp(f1El, activeM.test_macro_f1, 4);
     if (mdlEl) mdlEl.textContent = activeM.name;
   }
-
   const totalCom = lastHybridData?.total_sebelum ?? (lastBatchSentData.length || null);
   if (totalCom != null && comEl) {
     animateCountUp(comEl, totalCom, 0);
     if (comSub) comSub.textContent = "Dari hasil pemrosesan terakhir pada sesi ini";
   }
-
   const totalBots = lastHybridData?.akun_bot_terdeteksi ?? lastAccountsSummary?.["Terindikasi Bot / Anomali"] ?? null;
   if (totalBots != null && botEl) {
     animateCountUp(botEl, totalBots, 0);
@@ -606,7 +867,7 @@ function syncLandingKpis() {
 }
 
 /* ==========================================================================
-   MODUL: WEB WORKER PARSER (PAPAPARSE & SHEETJS) + DROPZONE PRATINJAU 5 BARIS
+   MODUL: WEB WORKER PARSER & DROPZONE
    ========================================================================== */
 function normColKey(s) {
   return String(s || "").trim().toLowerCase().replace(/^\ufeff/, "").replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "");
@@ -614,10 +875,7 @@ function normColKey(s) {
 
 function detectColumnMappingClient(headers) {
   const normMap = new Map();
-  headers.forEach((h) => {
-    const n = normColKey(h);
-    if (n && !normMap.has(n)) normMap.set(n, h);
-  });
+  headers.forEach((h) => { const n = normColKey(h); if (n && !normMap.has(n)) normMap.set(n, h); });
   const res = {};
   const used = new Set();
   for (const [canon, aliases] of Object.entries(COL_ALIASES)) {
@@ -639,7 +897,6 @@ function detectColumnMappingClient(headers) {
   return res;
 }
 
-// Inline Blob Web Worker untuk parsing CSV (PapaParse) dan XLSX (SheetJS) tanpa memblokir main thread
 const WORKER_SOURCE = `
 self.onmessage = async function(e) {
   const { id, filename, buffer } = e.data;
@@ -673,22 +930,13 @@ async function parseFileInWorker(file) {
     return await new Promise((resolve, reject) => {
       const timer = setTimeout(() => { worker.terminate(); URL.revokeObjectURL(workerUrl); reject(new Error("Parsing file melebihi batas waktu.")); }, 45000);
       worker.onmessage = (ev) => {
-        clearTimeout(timer);
-        worker.terminate();
-        URL.revokeObjectURL(workerUrl);
-        if (ev.data.ok) resolve(ev.data);
-        else reject(new Error(ev.data.error));
+        clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(workerUrl);
+        if (ev.data.ok) resolve(ev.data); else reject(new Error(ev.data.error));
       };
-      worker.onerror = (err) => {
-        clearTimeout(timer);
-        worker.terminate();
-        URL.revokeObjectURL(workerUrl);
-        reject(new Error(err.message || "Worker error"));
-      };
+      worker.onerror = (err) => { clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(workerUrl); reject(new Error(err.message || "Worker error")); };
       worker.postMessage({ id: 1, filename: file.name, buffer }, [buffer]);
     });
   } catch (_) {
-    // Fallback main-thread non-blocking dengan PapaParse worker:true / SheetJS
     if (file.name.toLowerCase().endsWith(".xlsx") && window.XLSX) {
       const wb = window.XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: "array", cellDates: true });
       const ws = wb.Sheets[wb.SheetNames[0]];
@@ -698,9 +946,7 @@ async function parseFileInWorker(file) {
     if (window.Papa) {
       return await new Promise((resolve, reject) => {
         window.Papa.parse(file, {
-          header: true,
-          skipEmptyLines: true,
-          worker: true,
+          header: true, skipEmptyLines: true, worker: true,
           complete: (res) => resolve({ headers: res.meta.fields || [], rows: res.data || [] }),
           error: (err) => reject(err),
         });
@@ -712,12 +958,7 @@ async function parseFileInWorker(file) {
 
 async function normalizeParsedRowsYielded(rawRows, colMap) {
   const out = [];
-  const komKey = colMap.Komentar;
-  const platKey = colMap.Platform;
-  const userKey = colMap.Username;
-  const dateKey = colMap.Tanggal;
-  const srcKey = colMap.Source_ID;
-
+  const komKey = colMap.Komentar, platKey = colMap.Platform, userKey = colMap.Username, dateKey = colMap.Tanggal, srcKey = colMap.Source_ID;
   for (let i = 0; i < rawRows.length; i++) {
     const r = rawRows[i];
     const kom = String(r[komKey] ?? "").trim();
@@ -737,9 +978,7 @@ async function normalizeParsedRowsYielded(rawRows, colMap) {
 function rowsToCsvString(rows) {
   const headers = ["Platform", "Source_ID", "Tanggal", "Username", "Komentar"];
   const lines = [headers.join(",")];
-  for (const r of rows) {
-    lines.push(headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","));
-  }
+  for (const r of rows) lines.push(headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","));
   return lines.join("\n");
 }
 
@@ -753,10 +992,7 @@ function chunkRowsByWholeAccount(rows, targetSize = 1400) {
   const chunks = [];
   let cur = [];
   for (const accRows of byAcc.values()) {
-    if (cur.length > 0 && cur.length + accRows.length > targetSize) {
-      chunks.push(cur);
-      cur = [];
-    }
+    if (cur.length > 0 && cur.length + accRows.length > targetSize) { chunks.push(cur); cur = []; }
     cur.push(...accRows);
   }
   if (cur.length) chunks.push(cur);
@@ -773,7 +1009,7 @@ function initDropzone(dzId, cacheKey) {
 
   async function handleFileSelect(file) {
     if (!file) return;
-    promptEl.innerHTML = `<span class="mini-spinner"></span> <span>Membaca dan memvalidasi <strong>${escapeHtml(file.name)}</strong> (${fmtBytes(file.size)}) di Web Worker...</span>`;
+    promptEl.innerHTML = `<span class="mini-spinner"></span> <span>Membaca <strong>${escapeHtml(file.name)}</strong> (${fmtBytes(file.size)})...</span>`;
     prevEl.classList.add("hidden");
     promptEl.classList.remove("hidden");
     if (actionBtn) actionBtn.disabled = true;
@@ -790,7 +1026,7 @@ function initDropzone(dzId, cacheKey) {
       const pillsHtml = ["Komentar", "Username", "Platform", "Tanggal", "Source_ID"]
         .map((c) => {
           if (colMap[c]) return `<span class="col-pill ok">✓ ${c} (${escapeHtml(colMap[c])})</span>`;
-          if (c === "Komentar") return `<span class="col-pill err">✕ ${c} (wajib tidak ditemukan)</span>`;
+          if (c === "Komentar") return `<span class="col-pill err">✕ ${c} (wajib)</span>`;
           return `<span class="col-pill miss">• ${c} (opsional)</span>`;
         })
         .join("");
@@ -801,11 +1037,11 @@ function initDropzone(dzId, cacheKey) {
             <thead><tr><th>Platform</th><th>Username</th><th>Tanggal</th><th>Komentar (Pratinjau 5 Baris)</th></tr></thead>
             <tbody>${previewSlice.map((r) => `<tr><td>${escapeHtml(r.Platform)}</td><td class="mono">${escapeHtml(r.Username)}</td><td class="mono">${escapeHtml(r.Tanggal || "-")}</td><td>${escapeHtml(r.Komentar)}</td></tr>`).join("")}</tbody>
           </table></div>`
-        : `<p class="muted-sm" style="color:var(--neg-text)">Kolom teks komentar tidak ditemukan. Pastikan terdapat kolom seperti <code>Komentar</code>, <code>Comment</code>, <code>Text</code>, atau <code>Isi</code>.</p>`;
+        : `<p class="muted-sm" style="color:var(--neg-text)">Kolom teks komentar tidak ditemukan. Gunakan nama kolom seperti <code>Komentar</code>, <code>Comment</code>, <code>Text</code>, atau <code>Isi</code>.</p>`;
 
       prevEl.innerHTML = `
         <div class="dz-meta-bar">
-          <span class="dz-file-badge"><i data-lucide="file-check-2"></i> ${escapeHtml(file.name)} • ${fmtBytes(file.size)} • ${fmtInt(normRows.length)} baris valid</span>
+          <span class="dz-file-badge"><i data-lucide="file-check-2"></i> ${escapeHtml(file.name)} • ${fmtBytes(file.size)} • ${fmtInt(normRows.length)} baris</span>
           <button type="button" class="btn-mini dz-change-btn">Ganti file</button>
         </div>
         <div class="dz-col-checks">${pillsHtml}</div>
@@ -813,11 +1049,7 @@ function initDropzone(dzId, cacheKey) {
       `;
       promptEl.classList.add("hidden");
       prevEl.classList.remove("hidden");
-      prevEl.querySelector(".dz-change-btn").addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        inp.value = "";
-        inp.click();
-      });
+      prevEl.querySelector(".dz-change-btn").addEventListener("click", (ev) => { ev.stopPropagation(); inp.value = ""; inp.click(); });
       refreshIcons();
     } catch (err) {
       promptEl.innerHTML = `<i data-lucide="alert-circle" class="dz-icon" style="color:var(--neg)"></i><div><strong>Gagal membaca berkas:</strong> ${escapeHtml(err.message)}</div>`;
@@ -825,20 +1057,11 @@ function initDropzone(dzId, cacheKey) {
     }
   }
 
-  dz.addEventListener("click", (e) => {
-    if (e.target.closest(".dz-preview")) return;
-    inp.click();
-  });
-  dz.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); }
-  });
+  dz.addEventListener("click", (e) => { if (!e.target.closest(".dz-preview")) inp.click(); });
+  dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); } });
   dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag-over"); });
   dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
-  dz.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dz.classList.remove("drag-over");
-    if (e.dataTransfer.files?.length) handleFileSelect(e.dataTransfer.files[0]);
-  });
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag-over"); if (e.dataTransfer.files?.length) handleFileSelect(e.dataTransfer.files[0]); });
   inp.addEventListener("change", () => { if (inp.files?.length) handleFileSelect(inp.files[0]); });
 }
 
@@ -846,9 +1069,6 @@ initDropzone("dzBatch", "batch");
 initDropzone("dzBot", "bot");
 initDropzone("dzHybrid", "hybrid");
 
-/* ==========================================================================
-   MODUL: INLINE PROGRESS PANEL (ABORTCONTROLLER, TIMEOUT 120s, ETA NYATA)
-   ========================================================================== */
 function createInlineJob(panelId, jobKey, title, stages, retryFn) {
   if (activeJobs[jobKey]) activeJobs[jobKey].abort();
   const controller = new AbortController();
@@ -857,11 +1077,7 @@ function createInlineJob(panelId, jobKey, title, stages, retryFn) {
   let elapsedTimer = null;
   const panel = document.getElementById(panelId);
 
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, 120000);
-
+  const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, 120000);
   let state = { pct: null, stageIdx: 0, detail: "Menyiapkan permintaan..." };
 
   function renderPanel(errMsg = null) {
@@ -905,215 +1121,20 @@ function createInlineJob(panelId, jobKey, title, stages, retryFn) {
 
   return {
     signal: controller.signal,
-    isTimedOut: () => timedOut,
-    update(pct, stageIdx, detail) {
-      state = { pct, stageIdx, detail };
-      renderPanel();
-    },
+    update(pct, stageIdx, detail) { state = { pct, stageIdx, detail }; renderPanel(); },
     fail(err) {
-      clearTimeout(timeoutId);
-      clearInterval(elapsedTimer);
-      activeJobs[jobKey] = null;
+      clearTimeout(timeoutId); clearInterval(elapsedTimer); activeJobs[jobKey] = null;
       const msg = timedOut
         ? "Proses melebihi batas waktu 120 detik. Coba unggah berkas lebih kecil atau klik Coba lagi."
-        : (err?.name === "AbortError" ? "Proses dibatalkan oleh pengguna." : (err?.message || "Terjadi kesalahan saat memproses data."));
+        : (err?.name === "AbortError" ? "Proses dibatalkan." : (err?.message || "Terjadi kesalahan saat memproses data."));
       renderPanel(msg);
     },
-    finish() {
-      clearTimeout(timeoutId);
-      clearInterval(elapsedTimer);
-      activeJobs[jobKey] = null;
-      panel?.classList.add("hidden");
-    },
+    finish() { clearTimeout(timeoutId); clearInterval(elapsedTimer); activeJobs[jobKey] = null; panel?.classList.add("hidden"); },
   };
 }
 
 /* ==========================================================================
-   MODUL: TAB NAVIGASI, MODEL SWITCHER & THRESHOLD GLOBAL
-   ========================================================================== */
-function updateTabPill() {
-  const activeBtn = document.querySelector(".tab-btn.active");
-  const pill = document.getElementById("tabSlidingPill");
-  if (!activeBtn || !pill || window.innerWidth <= 768) return;
-  pill.style.width = `${activeBtn.offsetWidth}px`;
-  pill.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
-}
-
-function updateTabDoneIndicators() {
-  document.getElementById("stepDone1")?.classList.toggle("hidden", !tabDataReady["tab-sentimen"]);
-  document.getElementById("stepDone2")?.classList.toggle("hidden", !tabDataReady["tab-bot"]);
-  document.getElementById("stepDone3")?.classList.toggle("hidden", !tabDataReady["tab-hybrid"]);
-
-  const reuseBanner = document.getElementById("tab3ReuseBanner");
-  if (reuseBanner) {
-    reuseBanner.classList.toggle("hidden", !(activeTabId === "tab-hybrid" && tabDataReady["tab-bot"] && !lastHybridData && Boolean(lastSharedSource)));
-  }
-}
-
-function switchTab(tabBtn, skipHash = false) {
-  if (!tabBtn) return;
-  tabScrollMemory[activeTabId] = window.scrollY || 0;
-  activeTabId = tabBtn.dataset.tab;
-
-  document.querySelectorAll(".tab-btn").forEach((b) => {
-    const isAct = b === tabBtn;
-    b.classList.toggle("active", isAct);
-    b.setAttribute("aria-selected", isAct ? "true" : "false");
-  });
-  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-  document.getElementById(activeTabId)?.classList.add("active");
-
-  updateTabPill();
-  updateTabDoneIndicators();
-  if (!skipHash && tabBtn.dataset.route) {
-    history.replaceState(null, "", `#/app/${tabBtn.dataset.route}`);
-  }
-  window.scrollTo({ top: tabScrollMemory[activeTabId] || 0, behavior: "auto" });
-  setTimeout(resizeAllCharts, 75);
-}
-
-document.querySelectorAll(".tab-btn").forEach((btn, idx, list) => {
-  btn.addEventListener("click", () => switchTab(btn));
-  btn.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); const n = list[(idx + 1) % list.length]; n.focus(); switchTab(n); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); const p = list[(idx - 1 + list.length) % list.length]; p.focus(); switchTab(p); }
-  });
-});
-
-// Model Switcher
-const modelStatusBtn = document.getElementById("modelStatusPill");
-const modelDropdownMenu = document.getElementById("modelDropdownMenu");
-const closeModelDropdown = () => { modelDropdownMenu.classList.add("hidden"); modelStatusBtn.setAttribute("aria-expanded", "false"); };
-modelStatusBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const open = modelDropdownMenu.classList.contains("hidden");
-  modelDropdownMenu.classList.toggle("hidden", !open);
-  modelStatusBtn.setAttribute("aria-expanded", String(open));
-});
-document.addEventListener("click", (e) => { if (!modelDropdownMenu.contains(e.target) && !modelStatusBtn.contains(e.target)) closeModelDropdown(); });
-
-function updateActiveModelUI(m) {
-  if (!m) return;
-  selectedModelName = m.name;
-  document.getElementById("modelPillLabel").textContent = `${m.name} (${m.test_macro_f1 != null ? fmtDec(m.test_macro_f1, 4) : "-"})`;
-  const hybM = document.getElementById("hybridModelName");
-  if (hybM) hybM.textContent = m.name;
-  renderModelDropdownOptions();
-  syncLandingKpis();
-}
-
-function renderModelDropdownOptions() {
-  const listEl = document.getElementById("modelDropdownList");
-  listEl.innerHTML = availableModelsList
-    .map((m, idx) => {
-      const sel = m.name === selectedModelName;
-      return `
-        <button type="button" class="model-option-btn ${sel ? "selected" : ""}" role="menuitemradio" aria-checked="${sel}" data-model-idx="${idx}">
-          <div>
-            <div class="model-opt-title"><span>${escapeHtml(m.name)}</span>${m.is_best ? '<span class="model-best-tag">TERBAIK</span>' : ""}</div>
-            <div class="model-opt-meta">Macro F1: ${fmtDec(m.test_macro_f1, 4)} • Acc: ${m.test_accuracy != null ? fmtPct(m.test_accuracy * 100) : "-"}</div>
-          </div>
-          ${sel ? '<i data-lucide="check" class="model-opt-check"></i>' : ""}
-        </button>`;
-    })
-    .join("");
-
-  listEl.querySelectorAll(".model-option-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const chosen = availableModelsList[Number(btn.dataset.modelIdx)];
-      if (!chosen) return;
-      const changed = chosen.name !== selectedModelName;
-      updateActiveModelUI(chosen);
-      closeModelDropdown();
-      if (changed) {
-        showToast(`Model aktif diganti ke ${chosen.name}.`, "info", null, 2200);
-        const curTxt = document.getElementById("singleCommentInput").value.trim();
-        if (lastSingleData && curTxt) await executeSinglePrediction(curTxt, { saveHistory: true, silent: true });
-      }
-    });
-  });
-  refreshIcons();
-}
-
-async function initHealth() {
-  try {
-    const res = await fetch("/api/health");
-    const data = await res.json();
-    if (data.status === "ok") {
-      const f1 = data.metrics?.jalur_b_test_macro_f1_80_20 ?? null;
-      const acc = data.metrics?.jalur_b_test_accuracy_80_20 ?? null;
-      const defName = data.model_sentimen || "Linear SVM (Calibrated)";
-      availableModelsList = Array.isArray(data.available_models) && data.available_models.length
-        ? data.available_models
-        : [{ name: defName, test_macro_f1: f1, test_accuracy: acc, is_best: true }];
-      updateActiveModelUI(availableModelsList.find((m) => m.name === defName) || availableModelsList[0]);
-    }
-  } catch {
-    document.getElementById("modelPillLabel").textContent = "Backend belum aktif";
-  }
-}
-
-// Threshold Global Slider
-const btnSettingsToggle = document.getElementById("btnSettingsToggle");
-const thresholdPopover = document.getElementById("thresholdPopover");
-const thresholdSlider = document.getElementById("thresholdSlider");
-const closeThresholdPopover = () => { thresholdPopover.classList.add("hidden"); btnSettingsToggle.setAttribute("aria-expanded", "false"); };
-
-btnSettingsToggle.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const open = thresholdPopover.classList.contains("hidden");
-  thresholdPopover.classList.toggle("hidden", !open);
-  btnSettingsToggle.setAttribute("aria-expanded", String(open));
-});
-document.addEventListener("click", (e) => { if (!thresholdPopover.contains(e.target) && !btnSettingsToggle.contains(e.target)) closeThresholdPopover(); });
-
-function setThresholdValue(val) {
-  const num = Math.min(0.80, Math.max(0.25, Number(val)));
-  thresholdSlider.value = num.toFixed(2);
-  document.getElementById("thresholdVal").textContent = fmtDec(num, 2);
-  document.getElementById("thresholdBadge").textContent = fmtDec(num, 2);
-  clearTimeout(thresholdDebounceTimer);
-  thresholdDebounceTimer = setTimeout(() => applyThresholdLive(num), 150);
-}
-
-thresholdSlider.addEventListener("input", (e) => setThresholdValue(e.target.value));
-document.getElementById("btnResetThreshold").addEventListener("click", () => {
-  setThresholdValue(0.45);
-  showToast("Threshold dikembalikan ke 0,45.", "info", null, 2000);
-});
-document.querySelectorAll(".slider-tick-row [data-tick]").forEach((el) => {
-  el.addEventListener("click", () => setThresholdValue(el.dataset.tick));
-});
-
-function showThresholdDeltaChip(txt) {
-  const c = document.getElementById("thresholdDeltaChip");
-  if (!c) return;
-  if (!txt) c.classList.add("hidden");
-  else { c.textContent = txt; c.classList.remove("hidden"); }
-}
-
-function applyThresholdLive(th) {
-  if (lastSingleData) updateGaugeThresholdVisual(th, lastSingleData.confidence);
-  if (lastBatchSentData.length) {
-    const baseLow = lastBatchSentData.filter((r) => r.Confidence < 0.45).length;
-    const curLow = lastBatchSentData.filter((r) => r.Confidence < th).length;
-    const diff = curLow - baseLow;
-    if (activeTabId === "tab-sentimen") showThresholdDeltaChip(diff !== 0 ? `perubahan: ${diff > 0 ? "+" : ""}${fmtInt(diff)} tinjauan` : "");
-    renderBatchTable();
-  }
-  if (lastAccountsData.length && activeTabId === "tab-bot") {
-    const offset = (th - 0.45) * 0.25;
-    const baseBots = lastAccountsData.filter((a) => a.Status_Akun === "Terindikasi Bot / Anomali").length;
-    const adjBots = lastAccountsData.filter((a) => a.Skor_Anomali_IF != null && a.Skor_Anomali_IF > offset).length;
-    const diff = adjBots - baseBots;
-    showThresholdDeltaChip(diff !== 0 ? `perubahan: ${diff > 0 ? "+" : ""}${fmtInt(diff)} akun` : "");
-    renderAccountsScatter();
-  }
-  if (lastHybridBase && activeTabId === "tab-hybrid") recomputeHybridWithThreshold(th);
-}
-
-/* ==========================================================================
-   MODUL: TAB 1 — UJI 1 KOMENTAR, HEATMAP, GAUGE & RIWAYAT TERDEDUPLIKASI
+   MODUL: TAB 1 — UJI 1 KOMENTAR, HEATMAP, GAUGE, RIWAYAT & BATCH CARD LIST
    ========================================================================== */
 function computeDiceSimilarity(a, b) {
   const s1 = a.toLowerCase().trim(), s2 = b.toLowerCase().trim();
@@ -1131,7 +1152,6 @@ function pushToHistory(data) {
   const now = Date.now();
   const entry = { ...data, _savedAt: now };
 
-  // Deduplikasi: jika teks baru berawalan sama / mirip (>0,8) dengan entri teratas dalam 30 detik, timpa entri teratas
   if (analysisHistory.length > 0) {
     const top = analysisHistory[0];
     const within30s = now - (top._savedAt || 0) <= 30000;
@@ -1173,21 +1193,19 @@ function renderHistoryPanel() {
   cmpBtn.disabled = compareSelectedIdx.size !== 2;
   cmpBtn.innerHTML = `<i data-lucide="columns-2"></i> Bandingkan (${compareSelectedIdx.size}/2)`;
 
-  listEl.innerHTML = analysisHistory
-    .map((item, idx) => {
-      const checked = compareSelectedIdx.has(idx);
-      const mdl = item.model_digunakan ? ` (${item.model_digunakan.split(" ")[0]})` : "";
-      return `
-        <div class="history-card-row ${checked ? "compare-picked" : ""}">
-          <input type="checkbox" class="history-check" data-cmp-idx="${idx}" ${checked ? "checked" : ""} aria-label="Pilih komentar ini untuk dibandingkan" />
-          <button type="button" class="history-main-btn" data-hist-load="${idx}">
-            <span class="history-item-text">${escapeHtml(item.teks_asli)}<em style="color:var(--text-muted);font-size:0.74rem;">${escapeHtml(mdl)}</em></span>
-            <span class="badge badge-${item.prediksi}">${item.prediksi} ${fmtPct(item.probabilitas[item.prediksi])}</span>
-          </button>
-          <button type="button" class="history-del-btn" data-hist-del="${idx}" aria-label="Hapus item riwayat"><i data-lucide="x"></i></button>
-        </div>`;
-    })
-    .join("");
+  listEl.innerHTML = analysisHistory.map((item, idx) => {
+    const checked = compareSelectedIdx.has(idx);
+    const mdl = item.model_digunakan ? ` (${item.model_digunakan.split(" ")[0]})` : "";
+    return `
+      <div class="history-card-row ${checked ? "compare-picked" : ""}">
+        <input type="checkbox" class="history-check" data-cmp-idx="${idx}" ${checked ? "checked" : ""} aria-label="Pilih komentar ini untuk dibandingkan" />
+        <button type="button" class="history-main-btn" data-hist-load="${idx}">
+          <span class="history-item-text">${escapeHtml(item.teks_asli)}<em style="color:var(--text-muted);font-size:0.74rem;">${escapeHtml(mdl)}</em></span>
+          <span class="badge badge-${item.prediksi}">${item.prediksi} ${fmtPct(item.probabilitas[item.prediksi])}</span>
+        </button>
+        <button type="button" class="history-del-btn" data-hist-del="${idx}" aria-label="Hapus item riwayat"><i data-lucide="x"></i></button>
+      </div>`;
+  }).join("");
 
   listEl.querySelectorAll("[data-hist-load]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1252,12 +1270,10 @@ singleInputEl.addEventListener("input", (e) => {
   clearTimeout(livePredictTimer);
   if (!val) { resetSingleResultToEmpty(); return; }
   if (val.split(/\s+/).filter(Boolean).length >= 3) {
-    // Prediksi live TIDAK langsung menumpuk riwayat saat pengguna masih mengetik
     livePredictTimer = setTimeout(() => executeSinglePrediction(val, { saveHistory: false, silent: true }), 500);
   }
 });
 
-// Simpan ke riwayat hanya saat teks stabil >= 2 detik lalu blur
 singleInputEl.addEventListener("blur", () => {
   const val = singleInputEl.value.trim();
   if (!val || !lastSingleData) return;
@@ -1284,7 +1300,9 @@ document.getElementById("btnRandomExample").addEventListener("click", () => {
   const cat = cats[Math.floor(Math.random() * cats.length)];
   const txt = EXAMPLE_POOL[cat][Math.floor(Math.random() * EXAMPLE_POOL[cat].length)];
   document.querySelectorAll("#tab-sentimen .quick-examples .btn-chip").forEach((b) => b.classList.toggle("active", b.dataset.cat === cat));
-  document.getElementById("examplePreviewBox").value = txt;
+  const box = document.getElementById("examplePreviewBox");
+  box.value = txt;
+  autoSizeExampleBox();
   singleInputEl.value = txt;
   executeSinglePrediction(txt, { saveHistory: true, silent: true });
 });
@@ -1293,7 +1311,9 @@ document.querySelectorAll("#tab-sentimen .quick-examples .btn-chip").forEach((bt
   btn.addEventListener("click", () => {
     document.querySelectorAll("#tab-sentimen .quick-examples .btn-chip").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById("examplePreviewBox").value = btn.dataset.example;
+    const box = document.getElementById("examplePreviewBox");
+    box.value = btn.dataset.example;
+    autoSizeExampleBox();
     singleInputEl.value = btn.dataset.example;
     executeSinglePrediction(btn.dataset.example, { saveHistory: true, silent: true });
   });
@@ -1445,7 +1465,7 @@ function renderSingleResultView(data) {
       </div>
     </div>
     <div class="highlighted-quote-card">
-      <div class="highlighted-quote-title">Heatmap Kontribusi Kata (Arahkan kursor pada sorotan)</div>
+      <div class="highlighted-quote-title">Heatmap Kontribusi Kata (Ketuk atau arahkan kursor pada sorotan)</div>
       <div>${buildWordHeatmapHtml(data.teks_asli, data)}</div>
     </div>
     <div class="kw-chips-wrap"><span class="muted-sm"><strong>Kata Kunci:</strong></span> ${kwHtml}</div>
@@ -1522,9 +1542,7 @@ async function executeSinglePrediction(text, opts = { saveHistory: true, silent:
   }
 }
 
-/* ==========================================================================
-   MODUL: TAB 1 BATCH SENTIMEN (CHUNKED + ECHARTS SOLID DONUT + TABEL LENGKAP)
-   ========================================================================== */
+// Batch Donut & Batch Table / Mobile Card List
 function renderBatchDonut(meta) {
   lastBatchMeta = meta;
   const { Positif, Negatif, Netral } = meta.ringkasan;
@@ -1535,8 +1553,9 @@ function renderBatchDonut(meta) {
   document.getElementById("chartBatchSentEmpty")?.classList.add("hidden");
   document.getElementById("btnToggleBatchChartTable")?.classList.remove("hidden");
 
+  const narrow = isMobileViewport();
   inst.setOption({
-    animationDuration: REDUCED_MOTION ? 0 : 480,
+    animationDuration: REDUCED_MOTION ? 0 : 450,
     tooltip: {
       ...getThemedTooltipBase(),
       trigger: "item",
@@ -1545,17 +1564,17 @@ function renderBatchDonut(meta) {
     legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
     series: [{
       type: "pie",
-      radius: ["44%", "68%"],
-      center: ["50%", "46%"],
+      radius: narrow ? ["42%", "66%"] : ["44%", "68%"],
+      center: ["50%", "44%"],
       avoidLabelOverlap: true,
       itemStyle: { borderColor: tc.surface, borderWidth: 2 },
       label: {
-        show: true,
+        show: !narrow,
         color: tc.text,
         fontSize: 12,
         formatter: (p) => `${p.name}\n${fmtPct(p.percent)}`,
       },
-      labelLine: { show: true, length: 12, length2: 10 },
+      labelLine: { show: !narrow, length: 12, length2: 10 },
       data: [
         { name: "Positif", value: Positif, itemStyle: { color: SENTIMENT_COLORS.Positif } },
         { name: "Netral", value: Netral, itemStyle: { color: SENTIMENT_COLORS.Netral } },
@@ -1586,6 +1605,22 @@ document.getElementById("btnToggleBatchChartTable").addEventListener("click", (e
 });
 
 function renderBatchTable() {
+  const emptyOutside = document.getElementById("batchDataEmptyState");
+  const mobileCardsEl = document.getElementById("batchMobileCards");
+  const tableWrapEl = document.getElementById("batchTableWrap");
+  const pagBar = document.getElementById("batchPaginationBar");
+
+  if (!lastBatchSentData.length) {
+    emptyOutside.classList.remove("hidden");
+    mobileCardsEl.classList.add("hidden");
+    tableWrapEl.classList.add("hidden");
+    pagBar.classList.add("hidden");
+    return;
+  }
+
+  emptyOutside.classList.add("hidden");
+  pagBar.classList.remove("hidden");
+
   let rows = lastBatchSentData;
   if (batchSentFilter !== "ALL") rows = rows.filter((r) => r.Prediksi_Sentimen === batchSentFilter);
   if (batchSearchQuery) {
@@ -1607,7 +1642,7 @@ function renderBatchTable() {
   const pageItems = sorted.slice(start, start + BATCH_PAGE_SIZE);
 
   document.getElementById("batchPageInfo").textContent = sorted.length
-    ? `Menampilkan ${fmtInt(start + 1)}–${fmtInt(start + pageItems.length)} dari ${fmtInt(sorted.length)} komentar (Hal. ${batchCurrentPage}/${totalPages})`
+    ? `Menampilkan ${fmtInt(start + 1)}–${fmtInt(start + pageItems.length)} dari ${fmtInt(sorted.length)} komentar`
     : "Tidak ada komentar yang cocok";
   document.getElementById("btnBatchPrev").disabled = batchCurrentPage <= 1;
   document.getElementById("btnBatchNext").disabled = batchCurrentPage >= totalPages;
@@ -1617,13 +1652,76 @@ function renderBatchTable() {
     if (ind) ind.textContent = th.dataset.batchSort === key ? (dir === "asc" ? "▲" : "▼") : "";
   });
 
+  const th = getThreshold();
+  const loadRowToSingle = (row) => {
+    singleInputEl.value = row.Komentar;
+    executeSinglePrediction(row.Komentar, { saveHistory: true, silent: false });
+    document.getElementById("verdictHeroCard").scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "nearest" });
+  };
+
+  if (isMobileViewport()) {
+    tableWrapEl.classList.add("hidden");
+    mobileCardsEl.classList.remove("hidden");
+    if (!pageItems.length) {
+      mobileCardsEl.innerHTML = `<div class="styled-empty-state"><p>Tidak ada komentar yang cocok dengan filter aktif.</p></div>`;
+      return;
+    }
+    mobileCardsEl.innerHTML = pageItems.map((row, i) => {
+      const isOk = row.Confidence >= th;
+      const pct = row.Confidence * 100;
+      const longTxt = row.Komentar.length > 110;
+      return `
+        <article class="m-data-card" tabindex="0" data-mb-idx="${i}">
+          <div class="m-card-top">
+            <span class="mono" style="font-size:0.78rem;font-weight:700;">${escapeHtml(row.Platform)}</span>
+            <span class="badge badge-${row.Prediksi_Sentimen}">${row.Prediksi_Sentimen}</span>
+          </div>
+          <div>
+            <div class="comment-clamp" id="mbc_${i}">${escapeHtml(row.Komentar)}</div>
+            ${longTxt ? `<button type="button" class="expand-text-btn" data-expand-id="mbc_${i}">Selengkapnya</button>` : ""}
+          </div>
+          <div class="m-card-meta-row">
+            <div style="flex:1;min-width:120px;">
+              <div class="conf-mini-wrap">
+                <span class="mono" style="font-size:0.76rem;">Keyakinan: ${fmtPct(pct)}</span>
+                <div class="conf-mini-track"><div class="conf-mini-fill ${isOk ? "" : "low"}" style="width:${Math.min(100, pct).toFixed(1)}%"></div></div>
+              </div>
+            </div>
+            <span class="status-icon-cell ${isOk ? "ok" : "low"}" style="width:auto;padding:4px 8px;gap:4px;font-size:0.75rem;font-weight:700;">
+              <i data-lucide="${isOk ? "check-circle-2" : "alert-circle"}"></i>
+              <span>${isOk ? "Memadai" : "Rendah"}</span>
+            </span>
+          </div>
+        </article>`;
+    }).join("");
+
+    mobileCardsEl.querySelectorAll(".expand-text-btn").forEach((eb) => {
+      eb.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const t = document.getElementById(eb.dataset.expandId);
+        if (!t) return;
+        const exp = t.classList.toggle("expanded");
+        eb.textContent = exp ? "Ringkas" : "Selengkapnya";
+      });
+    });
+    mobileCardsEl.querySelectorAll(".m-data-card").forEach((card) => {
+      const row = pageItems[Number(card.dataset.mbIdx)];
+      card.addEventListener("click", () => loadRowToSingle(row));
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRowToSingle(row); } });
+    });
+    refreshIcons();
+    return;
+  }
+
+  // Desktop & Tablet Table
+  mobileCardsEl.classList.add("hidden");
+  tableWrapEl.classList.remove("hidden");
   const tbody = document.querySelector("#tblBatchSent tbody");
   if (!pageItems.length) {
     tbody.innerHTML = `<tr class="empty-row"><td colspan="5">Tidak ada komentar yang cocok.</td></tr>`;
     return;
   }
 
-  const th = getThreshold();
   tbody.innerHTML = pageItems.map((row, i) => {
     const isOk = row.Confidence >= th;
     const pct = row.Confidence * 100;
@@ -1663,13 +1761,8 @@ function renderBatchTable() {
 
   tbody.querySelectorAll("tr.clickable-row").forEach((tr) => {
     const row = pageItems[Number(tr.dataset.bIdx)];
-    const loadToSingle = () => {
-      singleInputEl.value = row.Komentar;
-      executeSinglePrediction(row.Komentar, { saveHistory: true, silent: false });
-      document.getElementById("verdictHeroCard").scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "nearest" });
-    };
-    tr.addEventListener("click", loadToSingle);
-    tr.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadToSingle(); } });
+    tr.addEventListener("click", () => loadRowToSingle(row));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRowToSingle(row); } });
   });
   refreshIcons();
 }
@@ -1682,6 +1775,12 @@ document.querySelectorAll("#batchSentFilterChips [data-batch-sent]").forEach((bt
     document.querySelectorAll("#batchSentFilterChips [data-batch-sent]").forEach((b) => b.classList.toggle("active", b === btn));
     renderBatchTable();
   });
+});
+document.getElementById("batchMobileSortSelect").addEventListener("change", (e) => {
+  const [k, d] = e.target.value.split(":");
+  batchSortState = { key: k, dir: d };
+  batchCurrentPage = 1;
+  renderBatchTable();
 });
 document.querySelectorAll("#tblBatchSent thead th[data-batch-sort]").forEach((th) => {
   const act = () => {
@@ -1746,7 +1845,7 @@ async function runBatchSentiment(useDemo, btnEl) {
       }
     }
 
-    job.update(100, 3, "Menyusun visualisasi dan tabel...");
+    job.update(100, 3, "Menyusun visualisasi dan daftar hasil...");
     lastBatchSentData = mergedRows;
     batchCurrentPage = 1;
     tabDataReady["tab-sentimen"] = true;
@@ -1779,7 +1878,7 @@ document.getElementById("btnBatchSentUpload").addEventListener("click", (e) => r
 document.getElementById("btnDownloadSentCsv").addEventListener("click", () => downloadAsCsv(lastBatchSentData, "hasil_prediksi_sentimen.csv"));
 
 /* ==========================================================================
-   MODUL: TAB 2 — SCATTER PLOT (ECHARTS), FUNNEL BAR, RISK METER & DRAWER
+   MODUL: TAB 2 — SCATTER (TOUCH-SAFE BRUSH), FUNNEL, CARD LIST & BOTTOM SHEET
    ========================================================================== */
 function updateSimCounterAndLiveRisk() {
   const txt = document.getElementById("simComments").value;
@@ -1840,7 +1939,6 @@ document.getElementById("btnSimPresetNormal").addEventListener("click", () => {
   updateSimCounterAndLiveRisk();
 });
 
-// Funnel / Bar Bertingkat menggantikan Donut "Segmentasi Status Akun"
 function renderAccountFunnel(summary) {
   if (!summary) return;
   const inst = getChartInstance("chartAccPie");
@@ -1853,7 +1951,7 @@ function renderAccountFunnel(summary) {
   const multi = norm + bot;
 
   inst.setOption({
-    animationDuration: REDUCED_MOTION ? 0 : 480,
+    animationDuration: REDUCED_MOTION ? 0 : 450,
     tooltip: {
       ...getThemedTooltipBase(),
       trigger: "axis",
@@ -1863,9 +1961,9 @@ function renderAccountFunnel(summary) {
         return `<strong>${params[0]?.axisValue || ""}</strong><br/>${lines.join("<br/>")}`;
       },
     },
-    grid: { top: 26, bottom: 42, left: 10, right: 16, containLabel: true },
-    legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 11 } },
-    xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 11, formatter: (v) => fmtInt(v) } },
+    grid: { top: 24, bottom: 48, left: 8, right: 16, containLabel: true },
+    legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
+    xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtInt(v) } },
     yAxis: { type: "category", inverse: true, data: ["1. Total Akun", "2. Kelayakan", "3. Hasil IF"], axisLabel: { color: tc.text, fontSize: 12, fontWeight: 600 } },
     series: [
       { name: "Total Akun", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: tc.accent, borderRadius: 4 }, data: [total, 0, 0] },
@@ -1877,15 +1975,14 @@ function renderAccountFunnel(summary) {
   }, true);
 }
 
-// Scatter Plot ECharts: Integer X ticks, titik >= 8px, jitter kecil, garis ambang putus-putus, brush + click
 function renderAccountsScatter() {
   const inst = getChartInstance("chartAccScatter");
   if (!inst || !lastAccountsData.length) return;
   const multi = lastAccountsData.filter((a) => a.Skor_Anomali_IF != null);
   const tc = getThemeColors();
   const threshOffset = (getThreshold() - 0.45) * 0.25;
+  const narrow = isMobileViewport();
 
-  // Jitter deterministik ringan untuk titik bertumpuk pada koordinat (jumlah_komentar, skor) sama
   const seenCoords = new Map();
   function makePoint(acc) {
     const cKey = `${acc.jumlah_komentar}|${acc.Skor_Anomali_IF.toFixed(3)}`;
@@ -1913,6 +2010,7 @@ function renderAccountsScatter() {
     tooltip: {
       ...getThemedTooltipBase(),
       trigger: "item",
+      triggerOn: "mousemove|click",
       formatter: (p) => {
         const d = p.data;
         if (!d || !d.username) return "";
@@ -1921,23 +2019,24 @@ function renderAccountsScatter() {
     },
     brush: { toolbox: ["rect"], xAxisIndex: 0, yAxisIndex: 0, brushStyle: { borderWidth: 1.5, color: "rgba(217,119,6,0.14)", borderColor: tc.accent } },
     toolbox: { show: false },
-    grid: { top: 34, bottom: 44, left: 66, right: 20 },
+    grid: { top: 38, bottom: 46, left: narrow ? 54 : 66, right: 16 },
     legend: { top: 0, textStyle: { color: tc.muted, fontSize: 12 } },
     xAxis: {
       type: "value",
-      name: "Jumlah Komentar (bilangan bulat)",
+      name: "Jumlah Komentar",
       nameLocation: "middle",
       nameGap: 26,
       minInterval: 1,
+      splitNumber: narrow ? 4 : 6,
       min: (v) => Math.max(1, Math.floor(v.min) - 0.5),
-      axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => (Number.isInteger(v) ? fmtInt(v) : "") },
+      axisLabel: { color: tc.muted, fontSize: 12, hideOverlap: true, formatter: (v) => (Number.isInteger(v) ? fmtInt(v) : "") },
       splitLine: { lineStyle: { color: tc.grid } },
     },
     yAxis: {
       type: "value",
-      name: "Skor IF (lebih tinggi = lebih janggal)",
+      name: narrow ? "Skor IF (↑ janggal)" : "Skor IF (lebih tinggi = lebih janggal)",
       nameLocation: "middle",
-      nameGap: 48,
+      nameGap: narrow ? 38 : 48,
       axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtDec(v, 2) },
       splitLine: { lineStyle: { color: tc.grid } },
     },
@@ -1952,7 +2051,7 @@ function renderAccountsScatter() {
           silent: true,
           symbol: "none",
           lineStyle: { type: "dashed", color: tc.accent, width: 1.6 },
-          label: { formatter: `Ambang Anomali (${fmtDec(threshOffset, 2)})`, color: tc.accent, fontSize: 11, position: "insideEndTop" },
+          label: { formatter: `Ambang (${fmtDec(threshOffset, 2)})`, color: tc.accent, fontSize: 12, position: "insideEndTop" },
           data: [{ yAxis: threshOffset }],
         },
       },
@@ -1966,8 +2065,13 @@ function renderAccountsScatter() {
     ],
   }, true);
 
-  // Aktifkan mode drag-select kotak langsung
-  inst.dispatchAction({ type: "takeGlobalCursor", key: "brush", brushOption: { brushType: "rect", brushMode: "single" } });
+  // Di desktop aktifkan drag brush langsung; di mobile hanya aktif jika tombol "Pilih area" dinyalakan agar scroll halaman tidak terganggu
+  const enableBrush = !narrow || mobileBrushActive;
+  inst.dispatchAction({
+    type: "takeGlobalCursor",
+    key: enableBrush ? "brush" : undefined,
+    brushOption: enableBrush ? { brushType: "rect", brushMode: "single" } : undefined,
+  });
 
   inst.off("click");
   inst.on("click", (params) => {
@@ -1998,13 +2102,28 @@ function renderAccountsScatter() {
   });
 }
 
+document.getElementById("btnToggleMobileBrush").addEventListener("click", (e) => {
+  mobileBrushActive = !mobileBrushActive;
+  const btn = e.currentTarget;
+  btn.setAttribute("aria-pressed", String(mobileBrushActive));
+  btn.classList.toggle("active", mobileBrushActive);
+  btn.innerHTML = mobileBrushActive ? `<i data-lucide="hand"></i> Selesai pilih` : `<i data-lucide="box-select"></i> Pilih area`;
+  refreshIcons();
+  renderAccountsScatter();
+});
+
 document.getElementById("btnClearBrush").addEventListener("click", () => {
   accBrushSelectedIds = null;
+  mobileBrushActive = false;
+  const mb = document.getElementById("btnToggleMobileBrush");
+  if (mb) { mb.setAttribute("aria-pressed", "false"); mb.innerHTML = `<i data-lucide="box-select"></i> Pilih area`; }
   document.getElementById("btnClearBrush").classList.add("hidden");
   const inst = ECHARTS_MAP.get("chartAccScatter");
   if (inst && !inst.isDisposed()) inst.dispatchAction({ type: "brush", areas: [] });
   accCurrentPage = 1;
   renderAccountsTable();
+  renderAccountsScatter();
+  refreshIcons();
 });
 
 function setAccountStatusFilter(statusVal) {
@@ -2019,6 +2138,12 @@ document.querySelectorAll("#accStatusChips [data-status-filter]").forEach((btn) 
 document.getElementById("chkOnlyFlagged").addEventListener("change", (e) => setAccountStatusFilter(e.target.checked ? "Terindikasi Bot / Anomali" : "ALL"));
 document.getElementById("accSearchInput").addEventListener("input", (e) => { accSearchQuery = e.target.value.trim().toLowerCase(); accCurrentPage = 1; renderAccountsTable(); });
 document.getElementById("accPlatformFilter").addEventListener("change", (e) => { accFilterPlatform = e.target.value; accCurrentPage = 1; renderAccountsTable(); });
+document.getElementById("accMobileSortSelect").addEventListener("change", (e) => {
+  const [k, d] = e.target.value.split(":");
+  accountSortState = { key: k, dir: d };
+  accCurrentPage = 1;
+  renderAccountsTable();
+});
 document.getElementById("btnAccPrevPage").addEventListener("click", () => { if (accCurrentPage > 1) { accCurrentPage--; renderAccountsTable(); } });
 document.getElementById("btnAccNextPage").addEventListener("click", () => { accCurrentPage++; renderAccountsTable(); });
 
@@ -2044,7 +2169,7 @@ function renderAccountsTable() {
   const pageItems = sorted.slice(start, start + ACC_PAGE_SIZE);
 
   document.getElementById("accPageInfo").textContent = sorted.length
-    ? `Menampilkan ${fmtInt(start + 1)}–${fmtInt(start + pageItems.length)} dari ${fmtInt(sorted.length)} akun (Hal. ${accCurrentPage}/${totalPages})`
+    ? `Menampilkan ${fmtInt(start + 1)}–${fmtInt(start + pageItems.length)} dari ${fmtInt(sorted.length)} akun`
     : "Tidak ada akun yang cocok";
   document.getElementById("btnAccPrevPage").disabled = accCurrentPage <= 1;
   document.getElementById("btnAccNextPage").disabled = accCurrentPage >= totalPages;
@@ -2054,11 +2179,59 @@ function renderAccountsTable() {
     if (ind) ind.textContent = th.dataset.sort === key ? (dir === "asc" ? "▲" : "▼") : "";
   });
 
-  const tbody = document.querySelector("#tblAccounts tbody");
-  if (!pageItems.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="7">Tidak ada akun yang cocok dengan filter aktif.</td></tr>`; return; }
-
   const scores = lastAccountsData.map((x) => x.Skor_Anomali_IF).filter((v) => v != null);
   const minS = scores.length ? Math.min(...scores) : -0.3, spanS = Math.max((scores.length ? Math.max(...scores) : 0.3) - minS, 0.05);
+
+  const mobileCardsEl = document.getElementById("accountsMobileCards");
+  const tableSecEl = document.getElementById("accountsTableSection");
+
+  if (isMobileViewport()) {
+    tableSecEl.classList.add("hidden");
+    mobileCardsEl.classList.remove("hidden");
+    if (!pageItems.length) {
+      mobileCardsEl.innerHTML = `<div class="styled-empty-state"><p>Tidak ada akun yang cocok dengan filter aktif.</p></div>`;
+      return;
+    }
+    mobileCardsEl.innerHTML = pageItems.map((a, i) => {
+      const isBot = a.Status_Akun === "Terindikasi Bot / Anomali";
+      const isNorm = a.Status_Akun === "Aktif Normal (>1 Komentar)";
+      const badgeCls = isBot ? "badge-bot" : isNorm ? "badge-normal" : "badge-single";
+      const pct = a.Skor_Anomali_IF != null ? Math.max(8, Math.min(100, ((a.Skor_Anomali_IF - minS) / spanS) * 100)) : 0;
+      return `
+        <article class="m-data-card" tabindex="0" data-macc-i="${i}">
+          <div class="m-card-top">
+            <span class="mono" style="font-weight:700;font-size:0.88rem;">${escapeHtml(a.Username)}${auditFlaggedAccounts.has(a.Account_ID) ? '<span class="audit-star">★</span>' : ""}</span>
+            <span class="badge ${badgeCls}">${escapeHtml(a.Status_Akun)}</span>
+          </div>
+          <div class="m-card-meta-row">
+            <span>${escapeHtml(a.Platform)} • <strong>${fmtInt(a.jumlah_komentar)}</strong> komen</span>
+            <span>Duplikasi: <strong class="mono">${fmtPct(a.rasio_duplikasi * 100)}</strong></span>
+          </div>
+          <div class="m-card-meta-row">
+            <div style="flex:1;min-width:130px;">
+              <div class="if-spark-wrap">
+                <span class="mono" style="font-size:0.78rem;">IF: ${a.Skor_Anomali_IF != null ? fmtDec(a.Skor_Anomali_IF, 4) : "-"}</span>
+                ${a.Skor_Anomali_IF != null ? `<div class="if-spark-track"><div class="if-spark-fill ${isBot ? "anom" : ""}" style="width:${pct.toFixed(0)}%"></div></div>` : ""}
+              </div>
+            </div>
+            <span style="font-size:0.76rem;">${escapeHtml(a.Sub_Profil_Perilaku)}</span>
+          </div>
+        </article>`;
+    }).join("");
+
+    mobileCardsEl.querySelectorAll(".m-data-card").forEach((card) => {
+      const acc = pageItems[Number(card.dataset.maccI)];
+      card.addEventListener("click", () => openAccountDrawer(acc));
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); openAccountDrawer(acc); } });
+    });
+    return;
+  }
+
+  // Desktop & Tablet Table
+  mobileCardsEl.classList.add("hidden");
+  tableSecEl.classList.remove("hidden");
+  const tbody = document.querySelector("#tblAccounts tbody");
+  if (!pageItems.length) { tbody.innerHTML = `<tr class="empty-row"><td colspan="7">Tidak ada akun yang cocok dengan filter aktif.</td></tr>`; return; }
 
   tbody.innerHTML = pageItems.map((a, i) => {
     const isBot = a.Status_Akun === "Terindikasi Bot / Anomali";
@@ -2144,13 +2317,16 @@ function openAccountDrawer(acc) {
   });
   document.getElementById("accountDrawerBackdrop").classList.remove("hidden");
   document.getElementById("accountDrawer").classList.remove("hidden");
+  setBodyScrollLocked(true);
   document.getElementById("btnCloseDrawer").focus();
   refreshIcons();
 }
 
 function closeAccountDrawer() {
+  if (document.getElementById("accountDrawer").classList.contains("hidden")) return;
   document.getElementById("accountDrawer").classList.add("hidden");
   document.getElementById("accountDrawerBackdrop").classList.add("hidden");
+  setBodyScrollLocked(false);
 }
 document.getElementById("btnCloseDrawer").addEventListener("click", closeAccountDrawer);
 document.getElementById("accountDrawerBackdrop").addEventListener("click", closeAccountDrawer);
@@ -2159,6 +2335,7 @@ function handleAccountResponse(data) {
   lastAccountsData = data.data;
   lastAccountsSummary = data.ringkasan;
   accBrushSelectedIds = null;
+  mobileBrushActive = false;
   accCurrentPage = 1;
   tabDataReady["tab-bot"] = true;
   updateTabDoneIndicators();
@@ -2176,7 +2353,7 @@ function handleAccountResponse(data) {
   document.getElementById("zeroAnomalyBanner").classList.toggle("hidden", botCount > 0);
   const noteEl = document.getElementById("unplottedSingleNote");
   if (singleCount > 0) {
-    noteEl.innerHTML = `${fmtInt(singleCount)} akun 1 komentar tidak diplot <button type="button" class="btn-link-sm" id="btnFilterSingleQuick">Lihat di tabel</button>`;
+    noteEl.innerHTML = `${fmtInt(singleCount)} akun 1 komentar tidak diplot <button type="button" class="btn-link-sm" id="btnFilterSingleQuick">Lihat daftar</button>`;
     noteEl.classList.remove("hidden");
     document.getElementById("btnFilterSingleQuick").addEventListener("click", () => setAccountStatusFilter("Data Tidak Cukup (1 Komentar)"));
   } else {
@@ -2250,7 +2427,6 @@ async function runAccountScreening(mode, btnEl) {
       Object.assign(ring, data.ringkasan);
     } else {
       lastSharedSource = { kind: "parsed", payload: cached };
-      // Chunk berdasarkan akun utuh (Platform | Username) agar 8 fitur perilaku tetap 100% akurat
       const chunks = chunkRowsByWholeAccount(cached.rows, 1500);
       for (let i = 0; i < chunks.length; i++) {
         job.update(Math.round((i / chunks.length) * 100), i === 0 ? 1 : 2, `Mengevaluasi grup akun batch ${i + 1} dari ${chunks.length}...`);
@@ -2270,7 +2446,7 @@ async function runAccountScreening(mode, btnEl) {
       accountsOut.sort((a, b) => (b.Skor_Anomali_IF ?? -999) - (a.Skor_Anomali_IF ?? -999));
     }
 
-    job.update(100, 4, "Menyusun scatter plot dan tabel...");
+    job.update(100, 4, "Menyusun scatter plot dan daftar akun...");
     handleAccountResponse({ ringkasan: ring, data: accountsOut });
     job.finish();
     showToast(`Evaluasi selesai: ${fmtInt(ring["Terindikasi Bot / Anomali"])} akun terindikasi bot dari ${fmtInt(ring.total_akun)} akun.`, "success");
@@ -2287,7 +2463,7 @@ document.getElementById("btnAccSim").addEventListener("click", (e) => runAccount
 document.getElementById("btnDownloadAccCsv").addEventListener("click", () => downloadAsCsv(lastAccountsData, "hasil_penyaringan_akun.csv"));
 
 /* ==========================================================================
-   MODUL: TAB 3 — PAIRED 100% BAR, ACCESSIBLE SLIDER, SANKEY & TREN AGREGASI
+   MODUL: TAB 3 — PAIRED 100% BAR, SLIDER, SANKEY/BAR & TREN (+ / - / RESET)
    ========================================================================== */
 function renderPairedStackedBars(data) {
   const root = document.getElementById("pairedBarsRoot");
@@ -2299,7 +2475,7 @@ function renderPairedStackedBars(data) {
   const pctB = classes.map((c) => ((data.sebelum[c] || 0) / totB) * 100);
   const pctA = classes.map((c) => ((data.sesudah[c] || 0) / totA) * 100);
 
-  const W = 900, barX = 110, barW = 770;
+  const W = 900, barX = 115, barW = 765;
   const yTop = 26, barH = 42, yBot = 128;
 
   let xB = barX, xA = barX;
@@ -2310,18 +2486,16 @@ function renderPairedStackedBars(data) {
     const wA = (pctA[idx] / 100) * barW;
     const col = SENTIMENT_COLORS[cls];
 
-    // Connecting ribbon polygon between top bar segment and bottom bar segment
     const dPath = `M ${xB.toFixed(1)} ${yTop + barH} L ${(xB + wB).toFixed(1)} ${yTop + barH} C ${(xB + wB).toFixed(1)} ${(yTop + barH + yBot) / 2}, ${(xA + wA).toFixed(1)} ${(yTop + barH + yBot) / 2}, ${(xA + wA).toFixed(1)} ${yBot} L ${xA.toFixed(1)} ${yBot} C ${xA.toFixed(1)} ${(yTop + barH + yBot) / 2}, ${xB.toFixed(1)} ${(yTop + barH + yBot) / 2}, ${xB.toFixed(1)} ${yTop + barH} Z`;
     ribbons.push(`<path d="${dPath}" fill="${col}" fill-opacity="0.20" stroke="${col}" stroke-opacity="0.45" stroke-width="1" />`);
 
     const tipB = `Sebelum • ${cls}: ${fmtInt(data.sebelum[cls])} (${fmtPct(pctB[idx])})`;
     const tipA = `Sesudah • ${cls}: ${fmtInt(data.sesudah[cls])} (${fmtPct(pctA[idx])})`;
 
-    segsB.push(`<g data-tip-text="${escapeHtml(tipB)}"><rect x="${xB.toFixed(1)}" y="${yTop}" width="${Math.max(0, wB).toFixed(1)}" height="${barH}" fill="${col}" rx="3" />${wB > 54 ? `<text x="${(xB + wB / 2).toFixed(1)}" y="${yTop + 26}" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">${fmtPct(pctB[idx])}</text>` : ""}</g>`);
-    segsA.push(`<g data-tip-text="${escapeHtml(tipA)}"><rect x="${xA.toFixed(1)}" y="${yBot}" width="${Math.max(0, wA).toFixed(1)}" height="${barH}" fill="${col}" rx="3" />${wA > 54 ? `<text x="${(xA + wA / 2).toFixed(1)}" y="${yBot + 26}" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">${fmtPct(pctA[idx])}</text>` : ""}</g>`);
+    segsB.push(`<g data-tip-text="${escapeHtml(tipB)}"><rect x="${xB.toFixed(1)}" y="${yTop}" width="${Math.max(0, wB).toFixed(1)}" height="${barH}" fill="${col}" rx="3" />${wB > 58 ? `<text x="${(xB + wB / 2).toFixed(1)}" y="${yTop + 26}" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">${fmtPct(pctB[idx])}</text>` : ""}</g>`);
+    segsA.push(`<g data-tip-text="${escapeHtml(tipA)}"><rect x="${xA.toFixed(1)}" y="${yBot}" width="${Math.max(0, wA).toFixed(1)}" height="${barH}" fill="${col}" rx="3" />${wA > 58 ? `<text x="${(xA + wA / 2).toFixed(1)}" y="${yBot + 26}" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">${fmtPct(pctA[idx])}</text>` : ""}</g>`);
 
-    xB += wB;
-    xA += wA;
+    xB += wB; xA += wA;
   });
 
   const tc = getThemeColors();
@@ -2341,10 +2515,11 @@ function renderPairedStackedBars(data) {
   `;
 }
 
-function renderSolidDonutECharts(domId, countsObj, total) {
+function renderSolidDonutECharts(domId, countsObj) {
   const inst = getChartInstance(domId);
   if (!inst) return;
   const tc = getThemeColors();
+  const narrow = isMobileViewport();
   inst.setOption({
     animationDuration: REDUCED_MOTION ? 0 : 420,
     tooltip: {
@@ -2355,11 +2530,11 @@ function renderSolidDonutECharts(domId, countsObj, total) {
     legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
     series: [{
       type: "pie",
-      radius: ["45%", "68%"],
-      center: ["50%", "46%"],
+      radius: ["44%", "68%"],
+      center: ["50%", "44%"],
       itemStyle: { borderColor: tc.surface, borderWidth: 2 },
-      label: { show: true, color: tc.text, fontSize: 12, formatter: (p) => `${p.name}: ${fmtPct(p.percent)}` },
-      labelLine: { show: true, length: 12, length2: 10 },
+      label: { show: !narrow, color: tc.text, fontSize: 12, formatter: (p) => `${p.name}: ${fmtPct(p.percent)}` },
+      labelLine: { show: !narrow, length: 12, length2: 10 },
       data: [
         { name: "Positif", value: countsObj.Positif || 0, itemStyle: { color: SENTIMENT_COLORS.Positif } },
         { name: "Netral", value: countsObj.Netral || 0, itemStyle: { color: SENTIMENT_COLORS.Netral } },
@@ -2369,7 +2544,6 @@ function renderSolidDonutECharts(domId, countsObj, total) {
   }, true);
 }
 
-// Accessible Before/After Slider (role="slider" + keyboard ArrowLeft/ArrowRight)
 const compareRangeInput = document.getElementById("compareRangeInput");
 const compareSliderHandle = document.getElementById("compareSliderHandle");
 function updateBeforeAfterSplit(val) {
@@ -2405,14 +2579,11 @@ function setHybridViewMode(mode) {
   if (lastHybridData) {
     if (mode === "compare") renderPairedStackedBars(lastHybridData);
     else if (mode === "slider") {
-      renderSolidDonutECharts("chartHybridBefore", lastHybridData.sebelum, lastHybridData.total_sebelum);
-      renderSolidDonutECharts("chartHybridAfter", lastHybridData.sesudah, lastHybridData.total_sesudah);
+      renderSolidDonutECharts("chartHybridBefore", lastHybridData.sebelum);
+      renderSolidDonutECharts("chartHybridAfter", lastHybridData.sesudah);
       updateBeforeAfterSplit(compareRangeInput.value);
-    } else if (mode === "before") {
-      renderSolidDonutECharts("chartHybridMorph", lastHybridData.sebelum, lastHybridData.total_sebelum);
-    } else {
-      renderSolidDonutECharts("chartHybridMorph", lastHybridData.sesudah, lastHybridData.total_sesudah);
-    }
+    } else if (mode === "before") renderSolidDonutECharts("chartHybridMorph", lastHybridData.sebelum);
+    else renderSolidDonutECharts("chartHybridMorph", lastHybridData.sesudah);
   }
   setTimeout(resizeAllCharts, 60);
 }
@@ -2427,11 +2598,10 @@ document.getElementById("btnToggleHybridChartTable").addEventListener("click", (
   const show = tbl.classList.contains("hidden");
   tbl.classList.toggle("hidden", !show);
   e.currentTarget.setAttribute("aria-pressed", String(show));
-  e.currentTarget.innerHTML = show ? `<i data-lucide="bar-chart-2"></i> Sembunyikan tabel alternatif` : `<i data-lucide="table"></i> Lihat sebagai tabel`;
+  e.currentTarget.innerHTML = show ? `<i data-lucide="bar-chart-2"></i> Sembunyikan tabel` : `<i data-lucide="table"></i> Lihat sebagai tabel`;
   refreshIcons();
 });
 
-// 1.2 DIAGRAM SANKEY FULL-WIDTH (nodeWidth 14, nodeGap 26, external 2-line halo label, gradient 0.35, mobile <720px bar)
 function renderHybridFlow(data) {
   const inst = getChartInstance("chartHybridFlow");
   if (!inst) return;
@@ -2441,7 +2611,7 @@ function renderHybridFlow(data) {
   const isNarrow = window.innerWidth < 720;
 
   document.getElementById("sankeyModeHint").textContent = isNarrow
-    ? "Tampilan bar bertingkat responsif (layar kecil)"
+    ? "Tampilan bar bertingkat responsif"
     : "Arahkan kursor untuk menyorot satu alur penyaringan";
 
   if (isNarrow) {
@@ -2456,17 +2626,17 @@ function renderHybridFlow(data) {
           return `<strong>${params[0]?.axisValue}</strong><br/>${items.join("<br/>")}`;
         },
       },
-      grid: { top: 20, bottom: 42, left: 10, right: 16, containLabel: true },
-      legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 11 } },
-      xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 11 } },
-      yAxis: { type: "category", inverse: true, data: ["Total Awal", "Hasil Filter", "Sentimen Bersih"], axisLabel: { color: tc.text, fontSize: 12 } },
+      grid: { top: 14, bottom: 52, left: 6, right: 16, containLabel: true },
+      legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
+      xAxis: { type: "value", minInterval: 1, splitNumber: 4, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtInt(v) } },
+      yAxis: { type: "category", inverse: true, data: ["1. Total", "2. Filter", "3. Bersih"], axisLabel: { color: tc.text, fontSize: 12, fontWeight: 600 } },
       series: [
-        { name: "Total Komentar", type: "bar", stack: "f", itemStyle: { color: tc.accent }, data: [data.total_sebelum, 0, 0] },
-        { name: "Akun bot dikeluarkan", type: "bar", stack: "f", itemStyle: { color: SENTIMENT_COLORS.Negatif }, data: [0, data.komentar_bot_disaring, 0] },
-        { name: "Komentar dianalisis", type: "bar", stack: "f", itemStyle: { color: SENTIMENT_COLORS.Positif }, data: [0, data.total_sesudah, 0] },
-        { name: "Positif", type: "bar", stack: "f", itemStyle: { color: SENTIMENT_COLORS.Positif }, data: [0, 0, data.sesudah.Positif] },
-        { name: "Netral", type: "bar", stack: "f", itemStyle: { color: SENTIMENT_COLORS.Netral }, data: [0, 0, data.sesudah.Netral] },
-        { name: "Negatif", type: "bar", stack: "f", itemStyle: { color: SENTIMENT_COLORS.Negatif }, data: [0, 0, data.sesudah.Negatif] },
+        { name: "Total Komentar", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: tc.accent, borderRadius: 4 }, data: [data.total_sebelum, 0, 0] },
+        { name: "Akun bot dikeluarkan", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: SENTIMENT_COLORS.Negatif }, data: [0, data.komentar_bot_disaring, 0] },
+        { name: "Dianalisis", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: SENTIMENT_COLORS.Positif }, data: [0, data.total_sesudah, 0] },
+        { name: "Positif", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: SENTIMENT_COLORS.Positif }, data: [0, 0, data.sesudah.Positif] },
+        { name: "Netral", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: SENTIMENT_COLORS.Netral }, data: [0, 0, data.sesudah.Netral] },
+        { name: "Negatif", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: SENTIMENT_COLORS.Negatif }, data: [0, 0, data.sesudah.Negatif] },
       ],
     }, true);
     return;
@@ -2490,7 +2660,6 @@ function renderHybridFlow(data) {
     { name: "Positif", itemStyle: { color: SENTIMENT_COLORS.Positif }, label: { position: "left" } },
   ];
 
-  // Beri nilai tampilan minimal visual >= 1.5% total hanya bila nilai asli > 0 agar node Positif tetap terlihat jelas, sementara tooltip & label memakai nilai nyata!
   const minVisual = Math.max(1, Math.round(tot * 0.015));
   const rawLinks = [
     { source: "Total Komentar", target: "Komentar Dianalisis", real: data.total_sesudah },
@@ -2521,28 +2690,14 @@ function renderHybridFlow(data) {
     },
     series: [{
       type: "sankey",
-      left: 16,
-      right: 16,
-      top: 18,
-      bottom: 18,
-      nodeWidth: 14,
-      nodeGap: 26,
-      layoutIterations: 0,
-      draggable: false,
+      left: 16, right: 16, top: 18, bottom: 18,
+      nodeWidth: 14, nodeGap: 26, layoutIterations: 0, draggable: false,
       emphasis: { focus: "adjacency" },
       lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.35 },
       label: {
-        show: true,
-        color: tc.text,
-        fontSize: 12,
-        fontWeight: 600,
-        lineHeight: 16,
-        textBorderColor: tc.halo,
-        textBorderWidth: 3.5,
-        formatter: (p) => {
-          const nv = nodeCounts[p.name] ?? 0;
-          return `${p.name}\n${fmtInt(nv)} (${pctOf(nv)})`;
-        },
+        show: true, color: tc.text, fontSize: 12, fontWeight: 600, lineHeight: 16,
+        textBorderColor: tc.halo, textBorderWidth: 3.5,
+        formatter: (p) => `${p.name}\n${fmtInt(nodeCounts[p.name] ?? 0)} (${pctOf(nodeCounts[p.name] ?? 0)})`,
       },
       data: sankeyNodes,
       links: rawLinks,
@@ -2550,13 +2705,11 @@ function renderHybridFlow(data) {
   }, true);
 }
 
-// 1.3 GRAFIK TREN SENTIMEN (AUTO/MANUAL AGREGASI, BUCKET n<10 PUTUS-PUTUS, VOLUME BAR, MA-3, RESET ZOOM)
 function formatBucketLabel(key, gran) {
   const [y, m, d] = key.split("-");
   const mName = MONTHS_ID[Math.max(0, parseInt(m, 10) - 1)] || m;
   const yy = `'${String(y).slice(-2)}`;
   if (gran === "month") return `${mName} ${yy}`;
-  if (gran === "week") return `${parseInt(d, 10)} ${mName} ${yy}`;
   return `${parseInt(d, 10)} ${mName} ${yy}`;
 }
 
@@ -2564,8 +2717,7 @@ function getWeekStartKey(dateStr) {
   const dt = new Date(`${dateStr}T00:00:00Z`);
   if (Number.isNaN(dt.getTime())) return dateStr;
   const day = dt.getUTCDay();
-  const diff = (day === 0 ? -6 : 1 - day);
-  dt.setUTCDate(dt.getUTCDate() + diff);
+  dt.setUTCDate(dt.getUTCDate() + (day === 0 ? -6 : 1 - day));
   return dt.toISOString().slice(0, 10);
 }
 
@@ -2594,10 +2746,7 @@ function buildTrendBuckets(data, requestedGran) {
       const b = agg.get(k);
       b.bTot++;
       if (r.s === "Negatif") b.bNeg++;
-      if (!r.b) {
-        b.aTot++;
-        if (r.s === "Negatif") b.aNeg++;
-      }
+      if (!r.b) { b.aTot++; if (r.s === "Negatif") b.aNeg++; }
     }
   } else {
     for (const r of rawDaily) {
@@ -2643,15 +2792,14 @@ function renderHybridTrend(data) {
   if (!inst) return;
   activeTrendInstance = inst;
   const tc = getThemeColors();
+  const narrow = isMobileViewport();
 
-  // Garis solid hanya untuk bucket n >= 10; bucket n < 10 digambar di seri putus-putus/abu-abu agar tidak melonjak ke 0%/100%
   const labels = buckets.map((b) => b.label);
   const solidBefore = buckets.map((b) => (b.smallSample ? null : Number(b.beforePct.toFixed(1))));
   const solidAfter = buckets.map((b) => (b.smallSample ? null : Number(b.afterPct.toFixed(1))));
   const smallPts = buckets.map((b) => (b.smallSample ? Number((b.afterPct ?? b.beforePct ?? 0).toFixed(1)) : null));
   const volumes = buckets.map((b) => b.nBefore);
 
-  // Moving Average 3 bucket pada seri Sesudah (yang valid)
   const ma3 = buckets.map((_, idx) => {
     const win = [];
     for (let j = Math.max(0, idx - 2); j <= idx; j++) {
@@ -2660,7 +2808,6 @@ function renderHybridTrend(data) {
     return win.length ? Number((win.reduce((s, x) => s + x, 0) / win.length).toFixed(1)) : null;
   });
 
-  // Fokus zoom default ke rentang data yang padat (bila ada outlier tanggal tunggal jauh di awal, zoom ke 85%+ klaster utama)
   let zoomStart = 0;
   if (buckets.length > 6) {
     const denseIdx = buckets.findIndex((b) => !b.smallSample);
@@ -2668,12 +2815,14 @@ function renderHybridTrend(data) {
       zoomStart = Math.max(0, Math.floor(((denseIdx - 0.5) / buckets.length) * 100));
     }
   }
+  trendZoomRange = { start: zoomStart, end: 100 };
 
   inst.setOption({
     animationDuration: REDUCED_MOTION ? 0 : 480,
     tooltip: {
       ...getThemedTooltipBase(),
       trigger: "axis",
+      triggerOn: "mousemove|click",
       axisPointer: { type: "cross", lineStyle: { color: tc.accent, type: "dashed" } },
       formatter: (params) => {
         const idx = params[0]?.dataIndex;
@@ -2682,92 +2831,66 @@ function renderHybridTrend(data) {
         const diff = (b.afterPct ?? 0) - (b.beforePct ?? 0);
         const diffStr = `${diff > 0 ? "+" : ""}${fmtDec(diff, 1)} poin`;
         const warn = b.smallSample ? `<br/><span style="color:#E5604D;font-weight:700;">⚠ Sampel terlalu kecil (n &lt; 10)</span>` : "";
-        return `<strong>${escapeHtml(b.label)}</strong> (${gran === "month" ? "Bulanan" : gran === "week" ? "Mingguan" : "Harian"})<br/>Sebelum Filter: <span class="mono">${fmtPct(b.beforePct)}</span> (n = ${fmtInt(b.nBefore)})<br/>Sesudah Filter: <span class="mono">${fmtPct(b.afterPct)}</span> (n = ${fmtInt(b.nAfter)})<br/>Selisih: <span class="mono">${diffStr}</span>${warn}`;
+        return `<strong>${escapeHtml(b.label)}</strong> (${gran === "month" ? "Bulanan" : gran === "week" ? "Mingguan" : "Harian"})<br/>Sebelum: <span class="mono">${fmtPct(b.beforePct)}</span> (n = ${fmtInt(b.nBefore)})<br/>Sesudah: <span class="mono">${fmtPct(b.afterPct)}</span> (n = ${fmtInt(b.nAfter)})<br/>Selisih: <span class="mono">${diffStr}</span>${warn}`;
       },
     },
     legend: { top: 0, textStyle: { color: tc.muted, fontSize: 12 } },
-    grid: { top: 38, bottom: 64, left: 52, right: 54 },
+    grid: { top: narrow ? 66 : 48, bottom: 58, left: narrow ? 44 : 52, right: narrow ? 44 : 54 },
     dataZoom: [
       { type: "inside", start: zoomStart, end: 100 },
-      { type: "slider", height: 18, bottom: 8, start: zoomStart, end: 100, borderColor: tc.border, fillerColor: "rgba(217,119,6,0.16)", textStyle: { color: tc.muted, fontSize: 11 } },
+      { type: "slider", height: 18, bottom: 6, start: zoomStart, end: 100, borderColor: tc.border, fillerColor: "rgba(217,119,6,0.16)", textStyle: { color: tc.muted, fontSize: 12 } },
     ],
     xAxis: {
       type: "category",
       data: labels,
-      axisLabel: { color: tc.muted, fontSize: 12, hideOverlap: true, rotate: labels.length > 10 ? 22 : 0 },
+      axisLabel: { color: tc.muted, fontSize: 12, hideOverlap: true, rotate: narrow || labels.length > 8 ? 28 : 0 },
       axisLine: { lineStyle: { color: tc.border } },
     },
     yAxis: [
       {
-        type: "value",
-        name: "% Negatif",
-        min: 0,
-        max: 100,
-        interval: 20,
+        type: "value", name: "% Negatif", min: 0, max: 100, interval: 20,
         axisLabel: { color: tc.muted, fontSize: 12, formatter: "{value}%" },
         splitLine: { lineStyle: { color: tc.grid } },
       },
       {
-        type: "value",
-        name: "Volume",
-        minInterval: 1,
-        axisLabel: { color: tc.muted, fontSize: 11, formatter: (v) => fmtInt(v) },
+        type: "value", name: "Vol", minInterval: 1,
+        axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtInt(v) },
         splitLine: { show: false },
       },
     ],
     series: [
       {
-        name: "Volume Komentar",
-        type: "bar",
-        yAxisIndex: 1,
-        barMaxWidth: 18,
+        name: "Volume", type: "bar", yAxisIndex: 1, barMaxWidth: 16,
         itemStyle: { color: tc.dark ? "rgba(148,163,184,0.22)" : "rgba(107,140,174,0.22)", borderRadius: [3, 3, 0, 0] },
         data: volumes,
       },
       {
-        name: "Sebelum Filter Bot",
-        type: "line",
-        yAxisIndex: 0,
-        connectNulls: false,
-        symbol: "diamond",
-        symbolSize: 7,
+        name: "Sebelum", type: "line", yAxisIndex: 0, connectNulls: false, symbol: "diamond", symbolSize: 7,
         lineStyle: { color: SENTIMENT_COLORS.Negatif, width: 2.2, type: "dashed" },
-        itemStyle: { color: SENTIMENT_COLORS.Negatif },
-        data: solidBefore,
+        itemStyle: { color: SENTIMENT_COLORS.Negatif }, data: solidBefore,
       },
       {
-        name: "Sesudah Filter Bot",
-        type: "line",
-        yAxisIndex: 0,
-        connectNulls: false,
-        symbol: "circle",
-        symbolSize: 7,
+        name: "Sesudah", type: "line", yAxisIndex: 0, connectNulls: false, symbol: "circle", symbolSize: 7,
         lineStyle: { color: SENTIMENT_COLORS.Positif, width: 2.6 },
-        itemStyle: { color: SENTIMENT_COLORS.Positif },
-        data: solidAfter,
+        itemStyle: { color: SENTIMENT_COLORS.Positif }, data: solidAfter,
       },
       {
-        name: "Moving Avg (3 periode)",
-        type: "line",
-        yAxisIndex: 0,
-        smooth: true,
-        symbol: "none",
-        lineStyle: { color: tc.accent, width: 1.8, opacity: 0.75 },
-        data: ma3,
+        name: "MA-3", type: "line", yAxisIndex: 0, smooth: true, symbol: "none",
+        lineStyle: { color: tc.accent, width: 1.8, opacity: 0.78 }, data: ma3,
       },
       {
-        name: "Sampel kecil (n < 10)",
-        type: "line",
-        yAxisIndex: 0,
-        connectNulls: true,
-        symbol: "emptyCircle",
-        symbolSize: 7,
+        name: "n < 10", type: "line", yAxisIndex: 0, connectNulls: true, symbol: "emptyCircle", symbolSize: 7,
         lineStyle: { color: "#94A3B8", width: 1.5, type: "dotted" },
-        itemStyle: { color: "#94A3B8" },
-        data: smallPts,
+        itemStyle: { color: "#94A3B8" }, data: smallPts,
       },
     ],
   }, true);
+
+  inst.off("dataZoom");
+  inst.on("dataZoom", (ev) => {
+    const b = ev.batch?.[0] || ev;
+    if (b.start != null && b.end != null) trendZoomRange = { start: b.start, end: b.end };
+  });
 }
 
 document.querySelectorAll("#trendGranularityGroup [data-gran]").forEach((btn) => {
@@ -2777,8 +2900,23 @@ document.querySelectorAll("#trendGranularityGroup [data-gran]").forEach((btn) =>
     if (lastHybridData) renderHybridTrend(lastHybridData);
   });
 });
+document.getElementById("btnTrendZoomIn").addEventListener("click", () => {
+  if (!activeTrendInstance || activeTrendInstance.isDisposed()) return;
+  const span = trendZoomRange.end - trendZoomRange.start;
+  const nextStart = Math.min(trendZoomRange.end - 12, trendZoomRange.start + span * 0.25);
+  trendZoomRange.start = nextStart;
+  activeTrendInstance.dispatchAction({ type: "dataZoom", start: nextStart, end: trendZoomRange.end });
+});
+document.getElementById("btnTrendZoomOut").addEventListener("click", () => {
+  if (!activeTrendInstance || activeTrendInstance.isDisposed()) return;
+  const nextStart = Math.max(0, trendZoomRange.start - 20);
+  const nextEnd = Math.min(100, trendZoomRange.end + 10);
+  trendZoomRange = { start: nextStart, end: nextEnd };
+  activeTrendInstance.dispatchAction({ type: "dataZoom", start: nextStart, end: nextEnd });
+});
 document.getElementById("btnResetTrendZoom").addEventListener("click", () => {
   if (activeTrendInstance && !activeTrendInstance.isDisposed()) {
+    trendZoomRange = { start: 0, end: 100 };
     activeTrendInstance.dispatchAction({ type: "dataZoom", start: 0, end: 100 });
   }
 });
@@ -2801,7 +2939,6 @@ function getDeltaSemanticClass(kelas, delta) {
 
 function renderHybridAllCharts(data) {
   lastHybridData = data;
-  // Perbaiki label n di luar slider secara akurat dari data
   document.getElementById("lblCompareBefore").textContent = `Sebelum Filter Bot (n = ${fmtInt(data.total_sebelum)})`;
   document.getElementById("lblCompareAfter").textContent = `Sesudah Filter Bot (n = ${fmtInt(data.total_sesudah)})`;
 
@@ -2840,7 +2977,7 @@ function recomputeHybridWithThreshold(th) {
   if (!lastHybridBase?.per_komentar_ringkas?.length) return;
   const qual = lastHybridBase.per_komentar_ringkas.filter((r) => r.c >= th);
   const dropped = lastHybridBase.total_sebelum - qual.length;
-  showThresholdDeltaChip(dropped > 0 ? `ambang ${fmtDec(th, 2)}: ${fmtInt(dropped)} keyakinan rendah disisihkan` : "");
+  showThresholdDeltaChip(dropped > 0 ? `ambang ${fmtDec(th, 2)}: ${fmtInt(dropped)} disisihkan` : "");
   if (!qual.length) return;
 
   const before = { Positif: 0, Negatif: 0, Netral: 0 }, after = { Positif: 0, Negatif: 0, Netral: 0 };
@@ -2879,7 +3016,6 @@ async function runHybrid(useDemo, btnEl, overrideParsed = null) {
       if (!res.ok) throw new Error(data.error || "Gagal menjalankan demo integrasi.");
       finalData = data;
     } else {
-      // Chunk berdasarkan akun utuh agar fitur bot & sentimen 100% akurat dan tidak kena timeout
       const chunks = chunkRowsByWholeAccount(cached.rows, 1400);
       const before = { Positif: 0, Negatif: 0, Netral: 0 }, after = { Positif: 0, Negatif: 0, Netral: 0 };
       let totBefore = 0, totRemoved = 0, botAccounts = 0;
@@ -2939,7 +3075,7 @@ async function runHybrid(useDemo, btnEl, overrideParsed = null) {
       };
     }
 
-    job.update(100, 4, "Menampilkan visualisasi perbandingan, Sankey, dan tren...");
+    job.update(100, 4, "Menampilkan visualisasi perbandingan, alur, dan tren...");
     lastHybridBase = finalData;
     tabDataReady["tab-hybrid"] = true;
     document.getElementById("hybridGlobalEmpty").classList.add("hidden");
@@ -2999,13 +3135,13 @@ function downloadAsCsv(rows, filename) {
 }
 
 /* ==========================================================================
-   MODUL: TUR 4 LANGKAH & PINTASAN KEYBOARD (1/2/3, T, ?, Esc)
+   MODUL: TUR 4 LANGKAH & PINTASAN KEYBOARD
    ========================================================================== */
 const TOUR_STEPS = [
-  { title: "1. Uji Sentimen Real-Time dan Batch", body: "Ketik komentar untuk prediksi live atau seret file CSV/XLSX ke dropzone besar. Klik salah satu baris di tabel batch untuk langsung membedah heatmap katanya di panel atas." },
-  { title: "2. Scatter Plot dan Funnel Penyaringan Bot", body: "Di Tab 2, seret kotak pada scatter plot untuk menyaring akun, pantau alur funnel status akun, dan klik akun untuk menandai prioritas audit manual." },
-  { title: "3. Perbandingan 100%, Sankey, dan Tren Waktu", body: "Tab 3 menyandingkan bar 100% bertingkat, diagram Sankey full-width, serta grafik tren dengan agregasi Harian/Mingguan/Bulanan dan volume komentar." },
-  { title: "4. Ganti 5 Model dan Pintasan Cepat", body: "Gunakan tombol model di header untuk membandingkan 5 algoritma dari notebook, serta slider Ambang untuk melihat efek perubahan keyakinan secara langsung." },
+  { title: "1. Uji Sentimen Real-Time dan Batch", body: "Ketik komentar untuk prediksi live atau unggah file CSV/XLSX. Pilih salah satu item pada daftar batch untuk memuat ulang dan membedah heatmap katanya." },
+  { title: "2. Scatter Plot dan Segmentasi Akun Bot", body: "Di Tab 2, pilih titik pada scatter plot (atau aktifkan Pilih area di HP) untuk menyaring akun, dan buka detail akun untuk menandai prioritas audit manual." },
+  { title: "3. Perbandingan 100%, Alur Filter, dan Tren", body: "Tab 3 menyandingkan bar 100% bertingkat, diagram alir penyaringan, serta grafik tren dengan agregasi Harian/Mingguan/Bulanan dan kontrol zoom." },
+  { title: "4. Ganti 5 Model dan Pintasan Cepat", body: "Gunakan pemilih model di header (atau menu titik tiga di HP) untuk membandingkan 5 algoritma dari notebook serta slider Ambang." },
 ];
 
 function openTourModal(step = 0) {
@@ -3030,7 +3166,7 @@ document.getElementById("btnTourNext").addEventListener("click", () => { if (tou
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    closePopup(); closeAccountDrawer(); closeModelDropdown(); closeThresholdPopover(); closeTourModal();
+    closePopup(); closeAccountDrawer(); closeModelDropdown(); closeThresholdPopover(); closeMobileMoreSheet(); closeTourModal();
     return;
   }
   const tag = (e.target.tagName || "").toLowerCase();
@@ -3046,6 +3182,10 @@ document.addEventListener("keydown", (e) => {
 /* ==========================================================================
    INISIALISASI APLIKASI
    ========================================================================== */
+if (isMobileViewport()) {
+  document.getElementById("botMethodCallout")?.removeAttribute("open");
+}
+autoSizeExampleBox();
 refreshIcons();
 initHealth();
 handleHashRoute();

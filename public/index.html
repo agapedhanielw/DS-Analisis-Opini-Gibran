@@ -2,7 +2,7 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Dasbor Analisis Sentimen Opini Publik — Gibran Rakabuming Raka</title>
   <script>document.documentElement.classList.add("js");</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,13 +20,12 @@
   <a href="#mainViewRoot" class="skip-link">Lompat ke konten utama</a>
 
   <!-- ======================================================================
-       VIEW 1: LANDING PAGE (ROUTE: #/)
+       MODUL: LANDING PAGE (ROUTE: #/)
        ====================================================================== -->
   <div id="landingView" class="view-shell active" aria-label="Halaman Beranda Proyek">
-    <!-- Scroll Progress Bar di puncak layar -->
     <div class="landing-scroll-progress" id="landingScrollProgress" aria-hidden="true"></div>
 
-    <!-- Sticky Mini-Nav (muncul setelah hero dilewati) -->
+    <!-- Sticky Mini-Nav -->
     <header class="landing-mini-nav" id="landingMiniNav" aria-label="Navigasi beranda">
       <div class="container landing-nav-inner">
         <a href="#/" class="brand-link">
@@ -52,18 +51,14 @@
       </div>
     </header>
 
-    <!-- SEKSI 1: HERO LAYAR PENUH DENGAN PARALLAX 4 LAPIS -->
+    <!-- SEKSI 1: HERO LAYAR PENUH (100svh + PARALLAX 4 LAPIS DESKTOP / 2 LAPIS MOBILE) -->
     <section class="landing-hero" id="landingHero" aria-labelledby="landingHeroTitle">
       <div class="parallax-stage" id="landingParallaxStage" aria-hidden="true">
-        <!-- Lapisan 1 (0.1x): Gradasi Editorial -->
         <div class="p-layer p-layer-grad" data-speed="0.1"></div>
-        <!-- Lapisan 2 (0.2x): Grid Titik Halus -->
         <div class="p-layer p-layer-dots" data-speed="0.2"></div>
-        <!-- Lapisan 3 (0.4x): Jaringan Node Canvas Reaktif (maks 60 node) -->
         <div class="p-layer p-layer-canvas" data-speed="0.4">
           <canvas id="landingNetworkCanvas" class="hero-canvas"></canvas>
         </div>
-        <!-- Lapisan 4 (0.7x): Kartu Komentar Ilustrasi Melayang -->
         <div class="p-layer p-layer-cards" data-speed="0.7">
           <div class="float-illus-card card-a">
             <span class="illus-tag">Contoh ilustrasi</span>
@@ -79,7 +74,6 @@
         <div class="landing-hero-mask"></div>
       </div>
 
-      <!-- Bar atas ringan di Hero -->
       <div class="container landing-top-bar">
         <div class="topbar-brand">
           <span class="brand-mark" aria-hidden="true"><i data-lucide="bar-chart-3"></i></span>
@@ -150,7 +144,7 @@
       </div>
     </section>
 
-    <!-- SEKSI 3: CARA KERJA (SCROLLYTELLING STICKY 4 LANGKAH) -->
+    <!-- SEKSI 3: CARA KERJA (SCROLLYTELLING STICKY DESKTOP / VERTIKAL MOBILE) -->
     <section class="landing-section section-tinted" id="sec-carakerja" aria-labelledby="caraKerjaHeading">
       <div class="container">
         <div class="section-intro reveal" data-reveal="up" style="--i:0">
@@ -159,7 +153,6 @@
         </div>
 
         <div class="scrolly-grid mt-24">
-          <!-- Kiri: Diagram Pipeline Sticky yang Menyala per Langkah -->
           <div class="scrolly-sticky-col">
             <div class="pipeline-diagram-card" aria-live="polite">
               <div class="pipe-prog-head">
@@ -204,7 +197,6 @@
             </div>
           </div>
 
-          <!-- Kanan: 4 Langkah Naratif -->
           <div class="scrolly-steps-col">
             <article class="scrolly-step-card active reveal" data-reveal="left" data-scrolly-step="1" style="--i:0">
               <span class="step-num mono">01</span>
@@ -224,7 +216,7 @@
             <article class="scrolly-step-card reveal" data-reveal="left" data-scrolly-step="4" style="--i:3">
               <span class="step-num mono">04</span>
               <h3>Penggabungan Sebelum dan Sesudah Filter Bot</h3>
-              <p>Hasil Jalur A dan Jalur B disilangkan untuk mengukur pergeseran komposisi opini publik, menyajikan alur penyaringan Sankey, tren harian/mingguan/bulanan, serta daftar prioritas akun untuk audit manual.</p>
+              <p>Hasil Jalur A dan Jalur B disilangkan untuk mengukur pergeseran komposisi opini publik, menyajikan alur penyaringan, tren harian/mingguan/bulanan, serta daftar prioritas akun untuk audit manual.</p>
             </article>
           </div>
         </div>
@@ -329,19 +321,20 @@
   </div>
 
   <!-- ======================================================================
-       VIEW 2: DASBOR KERJA (ROUTE: #/app/tab-1, #/app/tab-2, #/app/tab-3)
+       MODUL: DASBOR KERJA (ROUTE: #/app/tab-1, #/app/tab-2, #/app/tab-3)
        ====================================================================== -->
   <div id="dashboardView" class="view-shell hidden" aria-label="Ruang Kerja Dasbor">
-    <!-- HEADER DASBOR SATU BARIS KOMPAK (~56px) -->
+    <!-- ==================== MODUL: HEADER & NAVIGASI ==================== -->
     <header class="dash-topbar" id="stickyHeader">
       <div class="container dash-topbar-inner">
         <div class="dash-left">
           <a href="#/" class="brand-link" id="btnBackHome" title="Kembali ke halaman Beranda">
             <span class="brand-mark" aria-hidden="true"><i data-lucide="bar-chart-3"></i></span>
             <span class="brand-title">Opini Publik</span>
+            <span class="mobile-status-dot" id="mobileModelDot" title="Status model aktif" aria-hidden="true"></span>
           </a>
 
-          <!-- Tab Navigasi Terpadu (dengan centang status, menggantikan stepper terpisah) -->
+          <!-- Tab Navigasi: Top Segmented Control di Desktop/Tablet, Fixed Bottom Nav Opaque di Mobile (<768px) -->
           <div class="segmented-tabs tabs" id="segmentedTabs" role="tablist" aria-label="Modul Analisis">
             <div class="tab-sliding-pill" id="tabSlidingPill" aria-hidden="true"></div>
             <button class="tab-btn active" id="navTabSentimen" data-tab="tab-sentimen" data-route="tab-1" role="tab" aria-selected="true" aria-controls="tab-sentimen">
@@ -366,8 +359,8 @@
         </div>
 
         <div class="dash-right">
-          <!-- Model Switcher Dropdown -->
-          <div class="model-switcher" id="modelSwitcherWrap">
+          <!-- Model Switcher Dropdown (Desktop & Tablet) -->
+          <div class="model-switcher desktop-tablet-only" id="modelSwitcherWrap">
             <button
               type="button"
               class="model-pill model-switcher-btn"
@@ -390,22 +383,30 @@
             </div>
           </div>
 
-          <!-- Threshold Popover Trigger -->
+          <!-- Threshold Popover (Desktop/Tablet) & Bottom Sheet (Mobile) -->
           <div class="settings-control">
             <span class="threshold-delta-chip hidden" id="thresholdDeltaChip" aria-live="polite"></span>
             <button type="button" id="btnSettingsToggle" class="settings-trigger" aria-expanded="false" aria-controls="thresholdPopover" title="Atur Threshold Keyakinan">
               <i data-lucide="sliders-horizontal"></i>
-              <span class="hide-sm">Ambang:</span> <strong class="mono" id="thresholdBadge">0,45</strong>
+              <span class="hide-mobile">Ambang:</span> <strong class="mono" id="thresholdBadge">0,45</strong>
             </button>
 
-            <div class="threshold-popover hidden" id="thresholdPopover" role="dialog" aria-label="Pengaturan Threshold Keyakinan">
+            <div id="thresholdBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
+            <div class="threshold-popover hidden" id="thresholdPopover" role="dialog" aria-modal="true" aria-label="Pengaturan Threshold Keyakinan">
+              <div class="sheet-drag-pill mobile-only" aria-hidden="true"></div>
               <div class="threshold-popover-head">
                 <label for="thresholdSlider">
                   <span class="glossary-term" tabindex="0" data-glossary="Threshold Keyakinan">Threshold Keyakinan</span>:
                   <strong class="mono" id="thresholdVal">0,45</strong>
                 </label>
-                <button type="button" id="btnResetThreshold" class="btn-link-sm">Reset 0,45</button>
+                <div class="mini-btn-row">
+                  <button type="button" id="btnResetThreshold" class="btn-link-sm">Reset 0,45</button>
+                  <button type="button" id="btnCloseThresholdMobile" class="icon-btn mobile-only" aria-label="Tutup pengaturan ambang">
+                    <i data-lucide="x"></i>
+                  </button>
+                </div>
               </div>
+              <div class="threshold-sheet-delta hidden" id="thresholdSheetDelta" aria-live="polite"></div>
               <input type="range" id="thresholdSlider" min="0.25" max="0.80" step="0.05" value="0.45" aria-label="Slider threshold keyakinan" />
               <div class="slider-tick-row mono" aria-hidden="true">
                 <span data-tick="0.30"><strong>0,30</strong><em>Sensitif</em></span>
@@ -416,24 +417,79 @@
             </div>
           </div>
 
-          <a href="#/" class="icon-btn" id="btnHeaderHome" aria-label="Kembali ke Beranda" title="Beranda">
+          <!-- Tombol Aksi Desktop & Tablet -->
+          <a href="#/" class="icon-btn desktop-tablet-only" id="btnHeaderHome" aria-label="Kembali ke Beranda" title="Beranda">
             <i data-lucide="home"></i>
           </a>
-          <button type="button" id="btnHelpTour" class="icon-btn" aria-label="Panduan dan pintasan keyboard" title="Bantuan dan pintasan (?)">
+          <button type="button" id="btnHelpTour" class="icon-btn desktop-tablet-only" aria-label="Panduan dan pintasan keyboard" title="Bantuan dan pintasan (?)">
             <i data-lucide="help-circle"></i>
           </button>
-          <button type="button" id="btnThemeToggle" class="icon-btn theme-toggle-btn" aria-label="Ubah tema terang atau gelap" title="Ubah tema (T)">
+          <button type="button" id="btnThemeToggle" class="icon-btn theme-toggle-btn desktop-tablet-only" aria-label="Ubah tema terang atau gelap" title="Ubah tema (T)">
             <i data-lucide="moon" id="themeIconMoon" class="icon-moon"></i>
             <i data-lucide="sun" id="themeIconSun" class="icon-sun hidden"></i>
+          </button>
+
+          <!-- Tombol Menu "..." khusus Mobile (< 768px) agar header 1 baris tidak pernah terpotong -->
+          <button
+            type="button"
+            id="btnMobileMoreMenu"
+            class="icon-btn mobile-only"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="mobileMoreSheet"
+            aria-label="Menu lainnya: Model AI, Beranda, Bantuan, dan Tema"
+            title="Menu lainnya"
+          >
+            <i data-lucide="more-horizontal"></i>
           </button>
         </div>
       </div>
     </header>
 
+    <!-- Bottom Sheet Menu "..." untuk Mobile (< 768px) -->
+    <div id="mobileMoreBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
+    <div id="mobileMoreSheet" class="mobile-more-sheet hidden" role="dialog" aria-modal="true" aria-label="Menu pengaturan dan model">
+      <div class="sheet-drag-pill" aria-hidden="true"></div>
+      <div class="mobile-sheet-header">
+        <div>
+          <span class="section-kicker" style="margin:0;">PENGATURAN DAN MODEL AI</span>
+          <h3>Menu Dasbor</h3>
+        </div>
+        <button type="button" id="btnCloseMobileMore" class="icon-btn" aria-label="Tutup menu">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="mobile-sheet-body">
+        <div class="mobile-model-banner" id="mobileModelSummaryCard">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="mobileFullModelLabel">Linear SVM (Calibrated), Macro F1 0,8462</span>
+        </div>
+
+        <div class="mobile-sheet-section-title">Pilih Model Klasifikasi (Jalur B)</div>
+        <div id="mobileModelList" class="model-dropdown-list"></div>
+
+        <div class="mobile-sheet-section-title mt-12">Navigasi dan Tampilan</div>
+        <div class="mobile-quick-actions">
+          <a href="#/" class="btn-outline" id="btnMobileSheetHome">
+            <i data-lucide="home"></i><span>Beranda</span>
+          </a>
+          <button type="button" class="btn-outline" id="btnMobileSheetHelp">
+            <i data-lucide="help-circle"></i><span>Panduan Tur</span>
+          </button>
+          <button type="button" class="btn-outline theme-toggle-btn" id="btnMobileSheetTheme">
+            <i data-lucide="moon" class="icon-moon"></i>
+            <i data-lucide="sun" class="icon-sun hidden"></i>
+            <span>Ganti Tema</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- RUANG KERJA UTAMA (12-COLUMN GRID, MAX 1280px, TANPA PARALLAX) -->
     <main class="container workspace" id="mainWorkspace">
 
-      <!-- ==================== TAB 1: ANALISIS SENTIMEN (JALUR B) ==================== -->
+      <!-- ==================== MODUL: TAB 1 (ANALISIS SENTIMEN) ==================== -->
       <section id="tab-sentimen" class="tab-panel active" role="tabpanel" aria-labelledby="navTabSentimen">
         <div class="grid-12 align-start">
           <!-- 5 Kolom: Input & Contoh -->
@@ -441,7 +497,7 @@
             <div class="section-heading">
               <span class="section-kicker">JALUR B • UJI REAL-TIME</span>
               <h2>Uji 1 Komentar</h2>
-              <p class="muted">Ketik komentar untuk prediksi live (≥ 3 kata), atau klik chip contoh di bawah.</p>
+              <p class="muted">Ketik komentar untuk prediksi live (≥ 3 kata), atau pilih contoh komentar pada kartu kutipan.</p>
             </div>
 
             <div class="editorial-quote-box">
@@ -457,7 +513,7 @@
                 <button type="button" class="btn-chip" data-cat="Negatif" data-example="Yg blg ijasah palsu gak tau malu, lebih baik mundur saja daripada bikin gaduh!">Negatif</button>
                 <button type="button" class="btn-chip" data-cat="Netral" data-example="Siapa kandidat pengganti wakil presiden yang dibahas di podcast ini?">Netral</button>
               </div>
-              <textarea id="examplePreviewBox" class="readonly-textarea" rows="2" readonly aria-label="Contoh komentar referensi">Semangat terus mas Gibran, terima kasih sudah bekerja nyata untuk rakyat!</textarea>
+              <textarea id="examplePreviewBox" class="readonly-textarea" rows="3" readonly aria-label="Contoh komentar referensi">Semangat terus mas Gibran, terima kasih sudah bekerja nyata untuk rakyat!</textarea>
             </div>
 
             <div class="input-panel">
@@ -472,7 +528,7 @@
                 rows="4"
                 placeholder="Ketik atau tempel komentar media sosial di sini (Ctrl+Enter untuk analisis manual)..."
               ></textarea>
-              <div class="action-group">
+              <div class="action-group stack-mobile">
                 <button type="button" id="btnPredictSingle" class="btn-primary">
                   <i data-lucide="sparkles"></i>
                   <span>Analisis Sentimen Sekarang</span>
@@ -485,7 +541,7 @@
             </div>
           </div>
 
-          <!-- 7 Kolom: Hasil Sticky + Riwayat Analisis -->
+          <!-- 7 Kolom: Hasil Sticky (Desktop) + Riwayat Analisis -->
           <div class="col-7 verdict-sticky-col">
             <div class="card card-verdict-hero" id="verdictHeroCard">
               <div class="verdict-top-bar">
@@ -516,14 +572,14 @@
                   <line x1="28" y1="58" x2="54" y2="58" stroke="currentColor" stroke-opacity="0.16" stroke-width="3" stroke-linecap="round" />
                 </svg>
                 <h3>Siap Menganalisis Komentar</h3>
-                <p>Masukkan teks di kotak sebelah kiri atau klik salah satu baris pada tabel batch di bawah untuk memuat ulang ke sini.</p>
+                <p>Masukkan teks pada kotak input atau pilih salah satu item pada daftar batch untuk melihat hasil klasifikasi.</p>
               </div>
 
               <div id="singleResultInfo" class="verdict-body hidden" aria-live="polite"></div>
               <div id="chartSinglePie" class="prob-bars-container hidden" aria-label="Distribusi probabilitas sentimen"></div>
             </div>
 
-            <!-- Riwayat Analisis (maks 5, simpan saat klik/Ctrl+Enter atau stabil 2s+blur, deduplikasi) -->
+            <!-- Riwayat Analisis -->
             <div class="card card-history mt-16">
               <div class="history-header">
                 <div>
@@ -545,15 +601,15 @@
           </div>
         </div>
 
-        <!-- Analisis Sentimen Massal (Dropzone + Inline Progress + Tabel Kaya Fitur) -->
+        <!-- Analisis Sentimen Massal -->
         <div class="card mt-20">
           <div class="card-header-flex">
             <div>
               <span class="section-kicker">PEMROSESAN BATCH CSV ATAU XLSX</span>
               <h2>Analisis Sentimen Massal</h2>
-              <p class="muted">Seret berkas <strong>.csv</strong> atau <strong>.xlsx</strong> ke area di bawah, atau jalankan sampel demo proyek.</p>
+              <p class="muted">Unggah berkas <strong>.csv</strong> atau <strong>.xlsx</strong> pada area unggah, atau jalankan sampel demo proyek.</p>
             </div>
-            <div class="action-group">
+            <div class="action-group stack-mobile">
               <button type="button" id="btnBatchSentDemo" class="btn-primary">
                 <i data-lucide="play"></i><span>Muat Demo Proyek</span>
               </button>
@@ -566,21 +622,19 @@
             </div>
           </div>
 
-          <!-- Dropzone Drag-and-Drop Besar (Tab 1 Batch) -->
           <div class="dropzone-box mt-14" id="dzBatch" data-file-input="batchSentFile" data-action-btn="btnBatchSentUpload" tabindex="0" role="button" aria-label="Area unggah seret dan lepas file CSV atau XLSX untuk analisis sentimen massal">
             <input type="file" id="batchSentFile" accept=".csv,.xlsx" class="sr-only-file" />
             <div class="dz-prompt" id="dzBatchPrompt">
               <i data-lucide="upload-cloud" class="dz-icon"></i>
-              <div>
+              <div class="dz-prompt-text">
                 <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih dari perangkat</span>
-                <p class="muted-sm">Otomatis mengenali kolom <code>Komentar</code>, <code>Comment</code>, <code>Text</code>, <code>Isi</code>, <code>Ulasan</code>, dll. Parsing berjalan di Web Worker.</p>
+                <p class="muted-sm">Otomatis mengenali kolom <code>Komentar</code>, <code>Comment</code>, <code>Text</code>, <code>Isi</code>, <code>Ulasan</code>, dll.</p>
               </div>
             </div>
             <div class="dz-preview hidden" id="dzBatchPreview"></div>
           </div>
 
-          <!-- Panel Progres Inline (Tanpa Blur Layar Penuh) -->
-          <div id="batchInlineProgress" class="inline-progress-panel hidden" role="status" aria-live="polite"></div>
+          <div id="batchInlineProgress" class="inline-progress-panel hidden mt-14" role="status" aria-live="polite"></div>
 
           <div id="batchSentSummary" class="metrics-row hidden"></div>
 
@@ -602,21 +656,42 @@
             </div>
 
             <div class="col-7">
-              <!-- Toolbar Cari + Filter Sentimen + Sort Batch -->
+              <!-- Toolbar Cari + Filter Sentimen + Sort -->
               <div class="table-controls-bar mb-10">
                 <div class="search-box">
                   <i data-lucide="search"></i>
                   <input type="text" id="batchSearchInput" placeholder="Cari teks komentar atau platform..." aria-label="Cari komentar massal" />
                 </div>
-                <div class="status-chips-row" id="batchSentFilterChips" role="group" aria-label="Filter sentimen batch">
+                <div class="status-chips-row horizontal-scroll-chips" id="batchSentFilterChips" role="group" aria-label="Filter sentimen batch">
                   <button type="button" class="btn-chip active" data-batch-sent="ALL">Semua</button>
                   <button type="button" class="btn-chip" data-batch-sent="Positif">Positif</button>
                   <button type="button" class="btn-chip" data-batch-sent="Netral">Netral</button>
                   <button type="button" class="btn-chip" data-batch-sent="Negatif">Negatif</button>
                 </div>
+                <select id="batchMobileSortSelect" class="compact-select mobile-only" aria-label="Urutkan hasil batch">
+                  <option value="Confidence:desc">Urut: Keyakinan Tertinggi</option>
+                  <option value="Confidence:asc">Urut: Keyakinan Terendah</option>
+                  <option value="Prediksi_Sentimen:asc">Urut: Sentimen (A-Z)</option>
+                  <option value="Platform:asc">Urut: Platform (A-Z)</option>
+                </select>
               </div>
 
-              <div class="table-wrap" tabindex="0" aria-label="Tabel hasil prediksi sentimen massal">
+              <!-- Empty State Batch di LUAR area scroll agar selalu rata tengah & terbaca penuh -->
+              <div id="batchDataEmptyState" class="styled-empty-state">
+                <svg class="empty-svg" viewBox="0 0 120 84" fill="none" aria-hidden="true">
+                  <rect x="18" y="16" width="84" height="52" rx="10" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.8" />
+                  <line x1="32" y1="34" x2="88" y2="34" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+                  <line x1="32" y1="48" x2="72" y2="48" stroke="currentColor" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                <h3>Belum Ada Data Analisis Massal</h3>
+                <p>Klik <strong>Muat Demo Proyek</strong> atau unggah file CSV/XLSX untuk melihat hasil klasifikasi komentar.</p>
+              </div>
+
+              <!-- Mobile Card List (< 768px) -->
+              <div id="batchMobileCards" class="mobile-card-list hidden" aria-label="Daftar kartu hasil sentimen massal"></div>
+
+              <!-- Desktop & Tablet Table (>= 768px) -->
+              <div class="table-wrap scroll-shadow-wrap hidden" id="batchTableWrap" tabindex="0" aria-label="Tabel hasil prediksi sentimen massal">
                 <table id="tblBatchSent" class="fixed-table">
                   <colgroup>
                     <col style="width:92px" />
@@ -639,9 +714,10 @@
                   </tbody>
                 </table>
               </div>
-              <div class="pagination-bar" id="batchPaginationBar">
+
+              <div class="pagination-bar hidden" id="batchPaginationBar">
                 <span class="muted-sm mono" id="batchPageInfo">Menampilkan 0 komentar</span>
-                <div class="mini-btn-row">
+                <div class="pagination-btns">
                   <button type="button" id="btnBatchPrev" class="btn-mini" disabled>← Sebelumnya</button>
                   <button type="button" id="btnBatchNext" class="btn-mini" disabled>Berikutnya →</button>
                 </div>
@@ -651,9 +727,9 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: PENYARINGAN AKUN BOT (JALUR A) ==================== -->
+      <!-- ==================== MODUL: TAB 2 (PENYARINGAN BOT) ==================== -->
       <section id="tab-bot" class="tab-panel" role="tabpanel" aria-labelledby="navTabBot">
-        <details class="method-callout">
+        <details class="method-callout" id="botMethodCallout" open>
           <summary>
             <span class="callout-title">
               <i data-lucide="info"></i>
@@ -667,7 +743,6 @@
         </details>
 
         <div class="grid-12 mt-16">
-          <!-- Kiri (6 kol): Dropzone besar + CTA Demo (mengisi ruang kosong) -->
           <div class="card col-6">
             <span class="section-kicker">MODE 1 DAN 2 • AUDIT DATASET</span>
             <h2>Demo Proyek atau Unggah CSV / XLSX</h2>
@@ -677,7 +752,7 @@
               <input type="file" id="accCsvFile" accept=".csv,.xlsx" class="sr-only-file" />
               <div class="dz-prompt" id="dzBotPrompt">
                 <i data-lucide="upload-cloud" class="dz-icon"></i>
-                <div>
+                <div class="dz-prompt-text">
                   <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih berkas</span>
                   <p class="muted-sm">Kolom terdeteksi otomatis: <code>Platform</code>, <code>Username/Author</code>, <code>Tanggal/Date</code>, <code>Komentar/Comment</code>.</p>
                 </div>
@@ -685,7 +760,7 @@
               <div class="dz-preview hidden" id="dzBotPreview"></div>
             </div>
 
-            <div class="action-group mt-14">
+            <div class="action-group stack-mobile mt-14">
               <button type="button" id="btnAccDemo" class="btn-primary btn-lg">
                 <i data-lucide="zap"></i><span>Demo 1-Klik Dataset Proyek</span>
               </button>
@@ -695,7 +770,6 @@
             </div>
           </div>
 
-          <!-- Kanan (6 kol): Simulasi Uji 1 Akun + Track Meter Risiko Live -->
           <div class="card col-6">
             <div class="sub-box-header" style="margin-bottom:6px;">
               <div>
@@ -703,8 +777,8 @@
                 <h2>Simulasi Uji 1 Akun</h2>
               </div>
               <div class="mini-btn-row">
-                <button type="button" id="btnSimPresetBot" class="btn-mini">Contoh bot</button>
-                <button type="button" id="btnSimPresetNormal" class="btn-mini">Contoh normal</button>
+                <button type="button" id="btnSimPresetBot" class="btn-mini">Isi contoh perilaku bot</button>
+                <button type="button" id="btnSimPresetNormal" class="btn-mini">Isi contoh perilaku normal</button>
               </div>
             </div>
 
@@ -736,7 +810,6 @@ Hoax ini berita tidak benar
 Hoax ini berita tidak benar
 Hoax ini berita tidak benar</textarea>
 
-            <!-- Meter Risiko Live dengan Track Berzona & Panduan -->
             <div class="sim-risk-box" id="simLiveRiskBox" aria-live="polite">
               <div class="sim-risk-head">
                 <span class="muted-sm"><strong>Meter Risiko Live</strong> (Isolation Forest)</span>
@@ -754,22 +827,21 @@ Hoax ini berita tidak benar</textarea>
               </div>
             </div>
 
-            <button type="button" id="btnAccSim" class="btn-secondary mt-12">
+            <button type="button" id="btnAccSim" class="btn-secondary full-width-mobile mt-12">
               <i data-lucide="flask-conical"></i><span>Evaluasi Perilaku Akun Simulasi</span>
             </button>
           </div>
         </div>
 
-        <!-- Inline Progress Panel Tab 2 -->
         <div id="botInlineProgress" class="inline-progress-panel hidden mt-16" role="status" aria-live="polite"></div>
 
-        <!-- Panel Hasil Segmentasi, Scatter (8 col) + Funnel Bar (4 col) + Tabel Full-Width -->
+        <!-- Panel Hasil Segmentasi, Scatter (8 col) + Funnel (4 col) + Daftar Akun -->
         <div class="card mt-20">
           <div class="card-header-flex">
             <div>
               <span class="section-kicker">HASIL DETEKSI ANOMALI</span>
               <h2>Segmentasi dan Daftar Prioritas Audit Akun</h2>
-              <p class="muted">Seret kotak pada scatter plot untuk menyaring akun; klik titik atau baris untuk membuka panel detail.</p>
+              <p class="muted">Pilih titik pada scatter plot atau item akun untuk membuka panel detail perilaku.</p>
             </div>
             <div class="action-group">
               <span class="audit-counter-pill mono" id="auditCounterPill" title="Akun yang Anda tandai untuk audit manual">
@@ -788,7 +860,6 @@ Hoax ini berita tidak benar</textarea>
 
           <div id="accMetricsRow" class="grid-12 mt-14 hidden"></div>
 
-          <!-- Empty State Tab 2 -->
           <div id="accGlobalEmpty" class="styled-empty-state large mt-16">
             <svg class="empty-svg lg" viewBox="0 0 180 100" fill="none" aria-hidden="true">
               <rect x="14" y="12" width="152" height="76" rx="12" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.6" />
@@ -800,9 +871,9 @@ Hoax ini berita tidak benar</textarea>
             </svg>
             <h3>Belum Ada Riwayat Akun yang Dievaluasi</h3>
             <ol class="empty-steps">
-              <li>Klik <strong>Demo 1-Klik</strong> atau seret berkas CSV/XLSX ke area unggah.</li>
-              <li>Amati sebaran akun pada <strong>Scatter Plot</strong> dan alur funnel segmentasi.</li>
-              <li>Klik akun untuk melihat riwayat komentar dan menandai prioritas audit manual.</li>
+              <li>Klik <strong>Demo 1-Klik</strong> atau unggah berkas CSV/XLSX pada area unggah.</li>
+              <li>Amati sebaran akun pada <strong>Scatter Plot</strong> dan alur segmentasi.</li>
+              <li>Pilih akun untuk melihat riwayat komentar dan menandai prioritas audit manual.</li>
             </ol>
             <button type="button" class="btn-primary btn-lg mt-12" data-trigger-click="btnAccDemo">
               <i data-lucide="zap"></i><span>Jalankan Demo 1-Klik Sekarang</span>
@@ -810,13 +881,11 @@ Hoax ini berita tidak benar</textarea>
           </div>
 
           <div id="accResultsArea" class="hidden mt-16">
-            <!-- Banner Informatif bila 0 Anomali ditemukan -->
             <div id="zeroAnomalyBanner" class="info-banner hidden mb-14" role="status">
               <i data-lucide="check-circle-2"></i>
               <div><strong>Tidak ditemukan akun terindikasi anomali pada dataset ini.</strong> Seluruh akun multi-komentar berada di bawah garis ambang anomali Isolation Forest.</div>
             </div>
 
-            <!-- 8 Kolom Scatter Plot + 4 Kolom Funnel/Bar Bertingkat -->
             <div class="grid-12 align-stretch">
               <div class="col-8">
                 <div class="chart-wrapper scatter-wrapper">
@@ -827,6 +896,9 @@ Hoax ini berita tidak benar</textarea>
                     </span>
                     <div class="mini-btn-row">
                       <span id="unplottedSingleNote" class="unplotted-note hidden"></span>
+                      <button type="button" id="btnToggleMobileBrush" class="btn-mini mobile-only" aria-pressed="false">
+                        <i data-lucide="box-select"></i> Pilih area
+                      </button>
                       <button type="button" id="btnClearBrush" class="btn-mini hidden">
                         <i data-lucide="x-circle"></i> Hapus seleksi
                       </button>
@@ -847,13 +919,12 @@ Hoax ini berita tidak benar</textarea>
               </div>
             </div>
 
-            <!-- Toolbar Pencarian, Chip Filter Status & Platform -->
             <div class="table-controls-bar mt-16">
               <div class="search-box">
                 <i data-lucide="search"></i>
                 <input type="text" id="accSearchInput" placeholder="Cari username akun..." aria-label="Cari username akun" />
               </div>
-              <div class="status-chips-row" id="accStatusChips" role="group" aria-label="Filter status akun">
+              <div class="status-chips-row horizontal-scroll-chips" id="accStatusChips" role="group" aria-label="Filter status akun">
                 <button type="button" class="btn-chip active" data-status-filter="ALL">Semua (<span class="mono" id="cntStatusAll">0</span>)</button>
                 <button type="button" class="btn-chip" data-status-filter="Terindikasi Bot / Anomali">Anomali (<span class="mono" id="cntStatusBot">0</span>)</button>
                 <button type="button" class="btn-chip" data-status-filter="Aktif Normal (>1 Komentar)">Normal (<span class="mono" id="cntStatusNorm">0</span>)</button>
@@ -862,11 +933,20 @@ Hoax ini berita tidak benar</textarea>
               <select id="accPlatformFilter" class="compact-select" aria-label="Filter berdasarkan platform">
                 <option value="ALL">Semua Platform</option>
               </select>
+              <select id="accMobileSortSelect" class="compact-select mobile-only" aria-label="Urutkan daftar akun">
+                <option value="Skor_Anomali_IF:desc">Urut: Skor IF Tertinggi</option>
+                <option value="jumlah_komentar:desc">Urut: Komentar Terbanyak</option>
+                <option value="rasio_duplikasi:desc">Urut: Duplikasi Tertinggi</option>
+                <option value="Username:asc">Urut: Username (A-Z)</option>
+              </select>
             </div>
 
-            <!-- Tabel Full-Width -->
-            <div class="table-section mt-12">
-              <div class="table-wrap" tabindex="0" aria-label="Tabel daftar prioritas audit akun">
+            <!-- Mobile Account Cards (< 768px) -->
+            <div id="accountsMobileCards" class="mobile-card-list hidden mt-12" aria-label="Daftar kartu prioritas audit akun"></div>
+
+            <!-- Desktop & Tablet Accounts Table (>= 768px) -->
+            <div class="table-section mt-12" id="accountsTableSection">
+              <div class="table-wrap scroll-shadow-wrap" tabindex="0" aria-label="Tabel daftar prioritas audit akun">
                 <table id="tblAccounts">
                   <thead>
                     <tr>
@@ -884,19 +964,20 @@ Hoax ini berita tidak benar</textarea>
                   </tbody>
                 </table>
               </div>
-              <div class="pagination-bar" id="accPaginationBar">
-                <span class="muted-sm mono" id="accPageInfo">Menampilkan 0 akun</span>
-                <div class="mini-btn-row">
-                  <button type="button" id="btnAccPrevPage" class="btn-mini" disabled>← Sebelumnya</button>
-                  <button type="button" id="btnAccNextPage" class="btn-mini" disabled>Berikutnya →</button>
-                </div>
+            </div>
+
+            <div class="pagination-bar" id="accPaginationBar">
+              <span class="muted-sm mono" id="accPageInfo">Menampilkan 0 akun</span>
+              <div class="pagination-btns">
+                <button type="button" id="btnAccPrevPage" class="btn-mini" disabled>← Sebelumnya</button>
+                <button type="button" id="btnAccNextPage" class="btn-mini" disabled>Berikutnya →</button>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== TAB 3: INTEGRASI DAN TREN (JALUR A x B) ==================== -->
+      <!-- ==================== MODUL: TAB 3 (INTEGRASI) ==================== -->
       <section id="tab-hybrid" class="tab-panel" role="tabpanel" aria-labelledby="navTabHybrid">
         <div id="tab3ReuseBanner" class="reuse-banner hidden" role="region" aria-label="Gunakan hasil dari Tab 2">
           <div class="reuse-banner-text">
@@ -915,7 +996,7 @@ Hoax ini berita tidak benar</textarea>
               <h2>Komposisi Opini Publik: Sebelum vs Sesudah Penyaringan Bot</h2>
               <p class="muted">Mengukur pergeseran opini publik memakai penyaringan akun dan model <span id="hybridModelName">Linear SVM (Calibrated)</span>.</p>
             </div>
-            <div class="action-group">
+            <div class="action-group stack-mobile">
               <button type="button" id="btnHybridDemo" class="btn-primary btn-lg">
                 <i data-lucide="git-compare-arrows"></i><span>Jalankan Demo Integrasi</span>
               </button>
@@ -925,12 +1006,11 @@ Hoax ini berita tidak benar</textarea>
             </div>
           </div>
 
-          <!-- Dropzone Besar Tab 3 -->
           <div class="dropzone-box mt-14" id="dzHybrid" data-file-input="hybridCsvFile" data-action-btn="btnHybridUpload" tabindex="0" role="button" aria-label="Area unggah file CSV atau XLSX untuk analisis integrasi">
             <input type="file" id="hybridCsvFile" accept=".csv,.xlsx" class="sr-only-file" />
             <div class="dz-prompt" id="dzHybridPrompt">
               <i data-lucide="upload-cloud" class="dz-icon"></i>
-              <div>
+              <div class="dz-prompt-text">
                 <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih berkas</span>
                 <p class="muted-sm">Pratinjau 5 baris dan validasi kolom otomatis; data besar diproses bertahap dengan progres nyata.</p>
               </div>
@@ -938,7 +1018,6 @@ Hoax ini berita tidak benar</textarea>
             <div class="dz-preview hidden" id="dzHybridPreview"></div>
           </div>
 
-          <!-- Inline Progress Panel Tab 3 -->
           <div id="hybridInlineProgress" class="inline-progress-panel hidden mt-14" role="status" aria-live="polite"></div>
 
           <div id="hybridMetricsRow" class="metrics-row hidden"></div>
@@ -951,9 +1030,9 @@ Hoax ini berita tidak benar</textarea>
             </svg>
             <h3>Siap Membandingkan Pergeseran Opini Publik</h3>
             <ol class="empty-steps">
-              <li>Jalankan <strong>Demo Integrasi</strong> atau seret file CSV/XLSX ke area unggah.</li>
+              <li>Jalankan <strong>Demo Integrasi</strong> atau unggah file CSV/XLSX pada area unggah.</li>
               <li>Bandingkan bar 100% bertingkat berpasangan (Sebelum vs Sesudah) atau mode Slider.</li>
-              <li>Telusuri diagram Sankey full-width, tren waktu dengan volume, serta tabel delta.</li>
+              <li>Telusuri alur penyaringan, tren waktu dengan volume, serta tabel pergeseran.</li>
             </ol>
             <button type="button" class="btn-primary btn-lg mt-12" data-trigger-click="btnHybridDemo">
               <i data-lucide="git-compare-arrows"></i><span>Jalankan Demo Integrasi</span>
@@ -961,31 +1040,30 @@ Hoax ini berita tidak benar</textarea>
           </div>
 
           <div id="hybridResultsArea" class="hybrid-story hidden">
-            <!-- 1. PERBANDINGAN SEBELUM / SESUDAH (Default: Paired 100% Stacked Bar; Opsional: Slider) -->
             <div class="compare-toolbar mt-20">
-              <div class="compare-segmented" role="group" aria-label="Mode tampilan perbandingan sentimen">
-                <button type="button" id="btnModeCompare" class="btn-chip active">Bandingkan (Bar 100%)</button>
-                <button type="button" id="btnModeSlider" class="btn-chip">Slider Geser</button>
+              <div class="compare-segmented equal-mobile" role="group" aria-label="Mode tampilan perbandingan sentimen">
                 <button type="button" id="btnModeBefore" class="btn-chip">Sebelum</button>
                 <button type="button" id="btnModeAfter" class="btn-chip">Sesudah</button>
+                <button type="button" id="btnModeCompare" class="btn-chip active">Bandingkan</button>
+                <button type="button" id="btnModeSlider" class="btn-chip">Slider</button>
               </div>
               <button type="button" id="btnToggleHybridChartTable" class="btn-mini" aria-pressed="false">
                 <i data-lucide="table"></i> Lihat sebagai tabel
               </button>
             </div>
 
-            <!-- Judul Perbandingan di LUAR area slider agar tidak pernah terpotong garis -->
+            <!-- Judul di LUAR area slider -->
             <div class="compare-external-header" id="compareExternalHeader">
               <span class="pane-tag before" id="lblCompareBefore">Sebelum Filter Bot (n = 0)</span>
               <span class="pane-tag after" id="lblCompareAfter">Sesudah Filter Bot (n = 0)</span>
             </div>
 
-            <!-- Default Mode: Paired 100% Stacked Bar + Garis Penghubung antar Kelas -->
+            <!-- Default: Paired 100% Stacked Bar -->
             <div id="hybridPairedStage" class="chart-wrapper paired-stage">
               <div id="pairedBarsRoot" class="paired-bars-root"></div>
             </div>
 
-            <!-- Opsional Mode: Before/After Slider Aksesibel (tanpa judul di dalam stage) -->
+            <!-- Opsional: Before/After Slider -->
             <div class="compare-stage mode-slider hidden" id="hybridCompareStage">
               <div class="compare-pane pane-before">
                 <div id="chartHybridBeforeEmpty" class="hidden"></div>
@@ -1011,23 +1089,23 @@ Hoax ini berita tidak benar</textarea>
               <input type="range" id="compareRangeInput" class="compare-range" min="5" max="95" value="50" aria-hidden="true" tabindex="-1" />
             </div>
 
-            <!-- Single Donut View (Sebelum / Sesudah) -->
+            <!-- Single Donut View -->
             <div id="hybridMorphStage" class="chart-wrapper hidden">
               <div id="chartHybridMorph" class="chart-canvas"></div>
             </div>
 
             <div id="hybridChartAltTable" class="alt-chart-table hidden mt-12"></div>
 
-            <!-- 2. DIAGRAM SANKEY FULL-WIDTH (tinggi >= 340px, bar bertingkat di < 720px) -->
+            <!-- Diagram Sankey / Bar Bertingkat Full-Width -->
             <div class="chart-wrapper full-width-chart mt-20">
               <div class="chart-top-bar">
-                <span class="sub-label"><i data-lucide="git-fork"></i> Diagram Alir Penyaringan Komentar (Total → Akun Bot Dikeluarkan → Dianalisis)</span>
+                <span class="sub-label"><i data-lucide="git-fork"></i> Diagram Alir Penyaringan Komentar</span>
                 <span class="muted-sm" id="sankeyModeHint">Arahkan kursor untuk menyorot satu alur</span>
               </div>
               <div id="chartHybridFlow" class="chart-canvas sankey-canvas"></div>
             </div>
 
-            <!-- 3. GRAFIK TREN SENTIMEN FULL-WIDTH DI BAWAH SANKEY -->
+            <!-- Grafik Tren Sentimen Full-Width + Tombol Zoom (+ / - / Reset) -->
             <div class="chart-wrapper full-width-chart mt-20">
               <div class="chart-top-bar">
                 <span class="sub-label"><i data-lucide="trending-up"></i> Tren Proporsi Sentimen Negatif dan Volume Komentar</span>
@@ -1038,9 +1116,13 @@ Hoax ini berita tidak benar</textarea>
                     <button type="button" class="btn-chip" data-gran="week">Mingguan</button>
                     <button type="button" class="btn-chip" data-gran="month">Bulanan</button>
                   </div>
-                  <button type="button" id="btnResetTrendZoom" class="btn-mini">
-                    <i data-lucide="rotate-ccw"></i> Reset zoom
-                  </button>
+                  <div class="mini-btn-row" role="group" aria-label="Kontrol perbesaran grafik tren">
+                    <button type="button" id="btnTrendZoomIn" class="btn-mini" title="Perbesar" aria-label="Perbesar grafik tren">+</button>
+                    <button type="button" id="btnTrendZoomOut" class="btn-mini" title="Perkecil" aria-label="Perkecil grafik tren">−</button>
+                    <button type="button" id="btnResetTrendZoom" class="btn-mini">
+                      <i data-lucide="rotate-ccw"></i> Reset zoom
+                    </button>
+                  </div>
                 </div>
               </div>
               <div id="hybridTrendEmpty" class="styled-empty-state compact hidden">
@@ -1049,7 +1131,7 @@ Hoax ini berita tidak benar</textarea>
               <div id="chartHybridTrend" class="chart-canvas trend-canvas"></div>
             </div>
 
-            <!-- 4. INSIGHT OTOMATIS + TABEL PERGESERAN -->
+            <!-- Insight Otomatis + Tabel Pergeseran -->
             <div id="hybridInsightBanner" class="insight-banner mt-20" aria-live="polite"></div>
 
             <div class="table-actions-bar mt-16">
@@ -1061,13 +1143,13 @@ Hoax ini berita tidak benar</textarea>
                   <span><strong style="color:var(--net-text)">▲/▼</strong> Pergeseran netral</span>
                 </div>
               </div>
-              <div class="mini-btn-row">
+              <div class="action-group stack-mobile">
                 <button type="button" id="btnCopyInsight" class="btn-mini"><i data-lucide="copy"></i> Salin ringkasan</button>
                 <button type="button" id="btnExportHybridCsv" class="btn-mini"><i data-lucide="download"></i> Ekspor CSV</button>
               </div>
             </div>
 
-            <div class="table-wrap mt-12" tabindex="0" aria-label="Tabel pergeseran proporsi sentimen">
+            <div class="table-wrap scroll-shadow-wrap mt-12" tabindex="0" aria-label="Tabel pergeseran proporsi sentimen">
               <table id="tblHybridShift">
                 <thead>
                   <tr>
@@ -1107,10 +1189,10 @@ Hoax ini berita tidak benar</textarea>
     </footer>
   </div>
 
-  <!-- ==================== DRAWER DETAIL AKUN (BOTTOM SHEET DI MOBILE) ==================== -->
-  <div id="accountDrawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <!-- ==================== MODUL: DRAWER / BOTTOM SHEET DETAIL AKUN ==================== -->
+  <div id="accountDrawerBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
   <aside id="accountDrawer" class="account-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerAccountName">
-    <div class="drawer-drag-pill" aria-hidden="true"></div>
+    <div class="sheet-drag-pill" aria-hidden="true"></div>
     <div class="drawer-header">
       <div>
         <span class="section-kicker" id="drawerPlatform">PLATFORM</span>
@@ -1123,7 +1205,7 @@ Hoax ini berita tidak benar</textarea>
     <div class="drawer-body" id="drawerBodyContent"></div>
   </aside>
 
-  <!-- ==================== TOAST STACK, TUR 4 LANGKAH & GLOSARIUM ==================== -->
+  <!-- ==================== MODUL: TOAST STACK, TUR 4 LANGKAH & GLOSARIUM ==================== -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
   <div id="tourModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
@@ -1147,7 +1229,7 @@ Hoax ini berita tidak benar</textarea>
     </div>
   </div>
 
-  <!-- Legacy IDs dipertahankan tersembunyi (tanpa backdrop-filter) demi kompatibilitas kontrak -->
+  <!-- Legacy IDs dipertahankan tersembunyi demi kompatibilitas kontrak -->
   <div id="loadingOverlay" class="hidden" aria-hidden="true">
     <span id="loadingTitle"></span>
     <span id="loadingStepText"></span>
