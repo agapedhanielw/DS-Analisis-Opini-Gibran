@@ -2,6 +2,7 @@ import sys
 import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode
 from flask import Flask, jsonify, request
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -19,14 +20,37 @@ from src.predictor import (
     run_hybrid_from_rows,
 )
 
+
+class VercelPathRestoreMiddleware:
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        qs = environ.get("QUERY_STRING", "")
+        if "__vpath=" in qs:
+            pairs = parse_qsl(qs, keep_blank_values=True)
+            new_pairs = []
+            restored_path = None
+            for k, v in pairs:
+                if k == "__vpath":
+                    restored_path = v
+                else:
+                    new_pairs.append((k, v))
+            if restored_path:
+                environ["PATH_INFO"] = restored_path
+                environ["QUERY_STRING"] = urlencode(new_pairs)
+        return self.wsgi_app(environ, start_response)
+
+
 app = Flask(__name__, static_folder=str(ROOT_DIR / "public"), static_url_path="")
+app.wsgi_app = VercelPathRestoreMiddleware(app.wsgi_app)
 
 
 @app.errorhandler(404)
 def handle_404(err):
     return jsonify({
         "status": "error",
-        "error": f"Endpoint tidak ditemukan: {request.path}",
+        "error": f"Endpoint tidak ditemukan: {request.method} {request.path}",
     }), 404
 
 
@@ -35,6 +59,8 @@ def handle_exception(exc):
     return jsonify({
         "status": "error",
         "error": str(exc),
+        "path": request.path,
+        "method": request.method,
         "detail": traceback.format_exc().splitlines()[-3:],
     }), 500
 
