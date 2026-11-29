@@ -72,8 +72,8 @@ let activeTabId = "tab-sentimen";
 let selectedModelName = null;
 let availableModelsList = [];
 const ECHARTS_MAP = new Map();
-const tabScrollMemory = { "tab-sentimen": 0, "tab-bot": 0, "tab-hybrid": 0 };
-const tabDataReady = { "tab-sentimen": false, "tab-bot": false, "tab-hybrid": false };
+const tabScrollMemory = { "tab-sentimen": 0, "tab-bot": 0, "tab-hybrid": 0, "tab-compare": 0 };
+const tabDataReady = { "tab-sentimen": false, "tab-bot": false, "tab-hybrid": false, "tab-compare": false };
 
 const parsedFilesCache = { batch: null, bot: null, hybrid: null };
 let lastSharedSource = null;
@@ -252,6 +252,7 @@ function handleViewportChange() {
   if (lastBatchSentData.length) renderBatchTable();
   if (lastAccountsData.length) { renderAccountsScatter(); renderAccountsTable(); }
   if (lastHybridData) renderHybridFlow(lastHybridData);
+  window.__DS_COMPARE_HOOKS__?.onViewportChanged?.();
 }
 
 window.addEventListener("resize", () => {
@@ -339,6 +340,7 @@ function applyTheme(theme) {
   if (lastBatchMeta) renderBatchDonut(lastBatchMeta);
   if (lastAccountsData.length) { renderAccountsScatter(); renderAccountFunnel(lastAccountsSummary); }
   if (lastHybridData) renderHybridAllCharts(lastHybridData);
+  window.__DS_COMPARE_HOOKS__?.onThemeChanged?.();
 }
 
 document.querySelectorAll(".theme-toggle-btn").forEach((btn) => {
@@ -456,6 +458,7 @@ async function initHealth() {
         ? data.available_models
         : [{ name: defName, test_macro_f1: f1, test_accuracy: acc, is_best: true }];
       updateActiveModelUI(availableModelsList.find((m) => m.name === defName) || availableModelsList[0]);
+      window.__DS_COMPARE_HOOKS__?.onModelsLoaded?.(availableModelsList, data.metrics || {});
     }
   } catch {
     document.getElementById("modelPillLabel").textContent = "Backend belum aktif";
@@ -551,6 +554,7 @@ function applyThresholdLive(th) {
     renderAccountsScatter();
   }
   if (lastHybridBase && activeTabId === "tab-hybrid") recomputeHybridWithThreshold(th);
+  window.__DS_COMPARE_HOOKS__?.onThresholdChanged?.(th);
 }
 
 // Tab Navigasi & Routing
@@ -590,6 +594,7 @@ function switchTab(tabBtn, skipHash = false) {
   updateTabDoneIndicators();
   if (!skipHash && tabBtn.dataset.route) history.replaceState(null, "", `#/app/${tabBtn.dataset.route}`);
   window.scrollTo({ top: tabScrollMemory[activeTabId] || 0, behavior: "auto" });
+  if (activeTabId === "tab-compare") window.__DS_COMPARE_HOOKS__?.onTabEntered?.();
   setTimeout(() => { autoSizeExampleBox(); resizeAllCharts(); }, 80);
 }
 
@@ -629,7 +634,7 @@ function showView(viewName, routeTab = null, skipHash = false) {
 function handleHashRoute() {
   const raw = (window.location.hash || "#/").replace(/^#/, "");
   if (raw.startsWith("/app/")) showView("dashboard", raw.replace("/app/", "").trim() || "tab-1", true);
-  else if (raw === "tab-1" || raw === "tab-2" || raw === "tab-3") showView("dashboard", raw, true);
+  else if (raw === "tab-1" || raw === "tab-2" || raw === "tab-3" || raw === "tab-4") showView("dashboard", raw, true);
   else showView("landing", null, true);
 }
 window.addEventListener("hashchange", handleHashRoute);
@@ -3166,7 +3171,7 @@ document.getElementById("btnTourNext").addEventListener("click", () => { if (tou
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    closePopup(); closeAccountDrawer(); closeModelDropdown(); closeThresholdPopover(); closeMobileMoreSheet(); closeTourModal();
+    closePopup(); closeAccountDrawer(); closeModelDropdown(); closeThresholdPopover(); closeMobileMoreSheet(); closeTourModal(); window.__DS_COMPARE_HOOKS__?.onEscape?.();
     return;
   }
   const tag = (e.target.tagName || "").toLowerCase();
@@ -3175,6 +3180,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "1") showView("dashboard", "tab-1");
   else if (e.key === "2") showView("dashboard", "tab-2");
   else if (e.key === "3") showView("dashboard", "tab-3");
+  else if (e.key === "4") showView("dashboard", "tab-4");
   else if (e.key === "t" || e.key === "T") applyTheme(currentTheme === "light" ? "dark" : "light");
   else if (e.key === "?") openTourModal(TOUR_STEPS.length - 1);
 });
@@ -3190,3 +3196,104 @@ refreshIcons();
 initHealth();
 handleHashRoute();
 setTimeout(updateTabPill, 80);
+
+/* ==========================================================================
+   ADAPTER TIPIS UNTUK MODUL TAB 4 (compare.js) — READ-ONLY & HOOK BRIDGE
+   ========================================================================== */
+function initDropzoneCustom(dzId, onParsed) {
+  const dz = document.getElementById(dzId);
+  if (!dz) return;
+  const inp = document.getElementById(dz.dataset.fileInput);
+  const actionBtn = document.getElementById(dz.dataset.actionBtn);
+  const promptEl = dz.querySelector(".dz-prompt");
+  const prevEl = dz.querySelector(".dz-preview");
+
+  async function handleFileSelect(file) {
+    if (!file) return;
+    promptEl.innerHTML = `<span class="mini-spinner"></span> <span>Membaca <strong>${escapeHtml(file.name)}</strong> (${fmtBytes(file.size)})...</span>`;
+    prevEl.classList.add("hidden");
+    promptEl.classList.remove("hidden");
+    if (actionBtn) actionBtn.disabled = true;
+
+    try {
+      const { headers, rows } = await parseFileInWorker(file);
+      const colMap = detectColumnMappingClient(headers);
+      const validKom = Boolean(colMap.Komentar);
+      const normRows = validKom ? await normalizeParsedRowsYielded(rows, colMap) : [];
+      const payload = validKom ? { file, headers, colMap, rows: normRows } : null;
+      if (typeof onParsed === "function") onParsed(payload);
+      if (actionBtn) actionBtn.disabled = !validKom || !normRows.length;
+
+      const pillsHtml = ["Komentar", "Username", "Platform", "Tanggal", "Source_ID"]
+        .map((c) => colMap[c] ? `<span class="col-pill ok">✓ ${c} (${escapeHtml(colMap[c])})</span>` : (c === "Komentar" ? `<span class="col-pill err">✕ ${c} (wajib)</span>` : `<span class="col-pill miss">• ${c} (opsional)</span>`))
+        .join("");
+
+      const previewSlice = normRows.slice(0, 5);
+      const previewTableHtml = validKom && previewSlice.length
+        ? `<div class="dz-mini-table-wrap"><table class="dz-mini-table">
+            <thead><tr><th>Platform</th><th>Username</th><th>Tanggal</th><th>Komentar (Pratinjau 5 Baris)</th></tr></thead>
+            <tbody>${previewSlice.map((r) => `<tr><td>${escapeHtml(r.Platform)}</td><td class="mono">${escapeHtml(r.Username)}</td><td class="mono">${escapeHtml(r.Tanggal || "-")}</td><td>${escapeHtml(r.Komentar)}</td></tr>`).join("")}</tbody>
+          </table></div>`
+        : `<p class="muted-sm" style="color:var(--neg-text)">Kolom teks komentar tidak ditemukan.</p>`;
+
+      prevEl.innerHTML = `
+        <div class="dz-meta-bar">
+          <span class="dz-file-badge"><i data-lucide="file-check-2"></i> ${escapeHtml(file.name)} • ${fmtBytes(file.size)} • ${fmtInt(normRows.length)} baris</span>
+          <button type="button" class="btn-mini dz-change-btn">Ganti file</button>
+        </div>
+        <div class="dz-col-checks">${pillsHtml}</div>
+        ${previewTableHtml}
+      `;
+      promptEl.classList.add("hidden");
+      prevEl.classList.remove("hidden");
+      prevEl.querySelector(".dz-change-btn").addEventListener("click", (ev) => { ev.stopPropagation(); inp.value = ""; inp.click(); });
+      refreshIcons();
+    } catch (err) {
+      promptEl.innerHTML = `<i data-lucide="alert-circle" class="dz-icon" style="color:var(--neg)"></i><div><strong>Gagal membaca berkas:</strong> ${escapeHtml(err.message)}</div>`;
+      refreshIcons();
+    }
+  }
+
+  dz.addEventListener("click", (e) => { if (!e.target.closest(".dz-preview")) inp.click(); });
+  dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); } });
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag-over"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag-over"); if (e.dataTransfer.files?.length) handleFileSelect(e.dataTransfer.files[0]); });
+  inp.addEventListener("change", () => { if (inp.files?.length) handleFileSelect(inp.files[0]); });
+}
+
+window.__DS_COMPARE_HOOKS__ = null;
+window.__DS_APP__ = {
+  GLOSSARY_TERMS,
+  SENTIMENT_COLORS,
+  EXAMPLE_POOL,
+  REDUCED_MOTION,
+  fmtInt,
+  fmtPct,
+  fmtDec,
+  escapeHtml,
+  getThreshold,
+  getTheme: () => currentTheme,
+  getModelsList: () => availableModelsList,
+  getSharedSource: () => lastSharedSource,
+  setBodyScrollLocked,
+  yieldToBrowser,
+  computeDiceSimilarity,
+  showToast,
+  showView,
+  refreshIcons,
+  resizeAllCharts,
+  getThemeColors,
+  getThemedTooltipBase,
+  getChartInstance,
+  rowsToCsvString,
+  chunkRowsByWholeAccount,
+  downloadAsCsv,
+  createInlineJob,
+  initDropzoneCustom,
+  closeAllOverlays: () => { closeModelDropdown(); closeMobileMoreSheet(); closeThresholdPopover(); },
+  registerCompareHooks(hooks) {
+    window.__DS_COMPARE_HOOKS__ = hooks;
+    if (availableModelsList.length) hooks.onModelsLoaded?.(availableModelsList, {});
+  },
+};

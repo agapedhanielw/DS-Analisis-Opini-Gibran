@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/compare.css" />
   <!-- Satu library chart terpusat: Apache ECharts -->
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -355,6 +356,12 @@
               <span class="tab-label-short">Integrasi</span>
               <span class="tab-done-dot hidden" id="stepDone3" aria-label="Memiliki data">✓</span>
             </button>
+            <button class="tab-btn" id="navTabCompare" data-tab="tab-compare" data-route="tab-4" role="tab" aria-selected="false" aria-controls="tab-compare">
+              <i data-lucide="scale"></i>
+              <span class="tab-label-full">4. Bandingkan</span>
+              <span class="tab-label-short">Bandingkan</span>
+              <span class="tab-done-dot hidden" id="stepDone4" aria-label="Memiliki data">✓</span>
+            </button>
           </div>
         </div>
 
@@ -380,6 +387,7 @@
                 <span class="dropdown-sub">5 algoritma dari eksperimen notebook</span>
               </div>
               <div id="modelDropdownList" class="model-dropdown-list"></div>
+              <div class="model-dropdown-foot"><a href="#/app/tab-4" class="model-compare-jump" data-open-compare-tab="1"><span>Bandingkan 3 model berdampingan</span><span>Bandingkan model →</span></a></div>
             </div>
           </div>
 
@@ -468,6 +476,7 @@
 
         <div class="mobile-sheet-section-title">Pilih Model Klasifikasi (Jalur B)</div>
         <div id="mobileModelList" class="model-dropdown-list"></div>
+        <a href="#/app/tab-4" class="model-compare-jump" data-open-compare-tab="1"><span>Bandingkan 3 model berdampingan</span><span>Bandingkan model →</span></a>
 
         <div class="mobile-sheet-section-title mt-12">Navigasi dan Tampilan</div>
         <div class="mobile-quick-actions">
@@ -1169,6 +1178,448 @@ Hoax ini berita tidak benar</textarea>
           </div>
         </div>
       </section>
+
+      <!-- ==================== MODUL: TAB 4 (BANDINGKAN 3 MODEL) ==================== -->
+      <section id="tab-compare" class="tab-panel" role="tabpanel" aria-labelledby="navTabCompare">
+        <!-- HEADER TAB 4 & SUB-NAVIGASI -->
+        <div class="card cmp-header-card">
+          <div class="card-header-flex">
+            <div>
+              <span class="section-kicker">EVALUASI KOMPARATIF JALUR B</span>
+              <h2>Perbandingan Model</h2>
+              <p class="muted" style="margin-bottom:0;">
+                Bandingkan 3 algoritma klasifikasi secara berdampingan pada performa data uji, uji komentar langsung, batch CSV/XLSX, dan ketahanan pasca-filter bot tanpa mengubah model aktif tab lain.
+              </p>
+            </div>
+            <div class="action-group">
+              <span class="cmp-count-badge mono" id="cmpSelectedBadge" aria-live="polite">3 model dipilih</span>
+              <button type="button" id="btnOpenCmpSelectorMobile" class="btn-outline mobile-only" aria-haspopup="dialog" aria-controls="cmpModelSheet">
+                <i data-lucide="sliders"></i><span>Pilih 3 Model</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- MODUL 1: PEMILIH MODEL (Desktop/Tablet Inline Grid; Mobile via Bottom Sheet) -->
+          <div class="cmp-selector-wrap mt-16 desktop-tablet-only" id="cmpDesktopSelector" aria-label="Pilih tepat 3 model untuk dibandingkan">
+            <div class="cmp-selector-head">
+              <span class="sub-label"><i data-lucide="check-square"></i> Pilih tepat 3 dari 5 model dan tentukan Pembanding Utama</span>
+              <span class="muted-sm">Delta (▲/▼) dihitung terhadap model yang ditandai <strong>Pembanding utama</strong>.</span>
+            </div>
+            <div class="cmp-model-cards-grid" id="cmpModelCardsGrid"></div>
+          </div>
+
+          <!-- Ringkasan 3 Slot Model Terpilih (Identitas Tetap: Amber ● A, Violet ■ B, Cyan ▲ C) -->
+          <div class="cmp-active-slots mt-14" id="cmpActiveSlotsBar" aria-label="Tiga model yang sedang dibandingkan"></div>
+
+          <!-- Sub-navigasi Tab 4 -->
+          <div class="cmp-subnav-wrap mt-16">
+            <div class="compare-segmented equal-mobile cmp-subnav" id="cmpSubnav" role="tablist" aria-label="Bagian perbandingan model">
+              <button type="button" class="btn-chip active" id="cmpSubBtnPerforma" data-cmp-sub="performa" role="tab" aria-selected="true" aria-controls="cmpPanelPerforma">
+                <i data-lucide="bar-chart-2"></i><span>Performa</span>
+              </button>
+              <button type="button" class="btn-chip" id="cmpSubBtnLive" data-cmp-sub="live" role="tab" aria-selected="false" aria-controls="cmpPanelLive">
+                <i data-lucide="zap"></i><span>Uji Langsung</span>
+              </button>
+              <button type="button" class="btn-chip" id="cmpSubBtnBatch" data-cmp-sub="batch" role="tab" aria-selected="false" aria-controls="cmpPanelBatch">
+                <i data-lucide="file-spreadsheet"></i><span>Batch</span>
+              </button>
+              <button type="button" class="btn-chip" id="cmpSubBtnRobust" data-cmp-sub="ketahanan" role="tab" aria-selected="false" aria-controls="cmpPanelRobust">
+                <i data-lucide="shield-check"></i><span>Ketahanan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== SUB-PANEL 1: PERFORMA (DATA UJI NOTEBOOK) ==================== -->
+        <div id="cmpPanelPerforma" class="cmp-subpanel active mt-20" role="tabpanel" aria-labelledby="cmpSubBtnPerforma">
+          <!-- Ringkasan Otomatis & Peringatan Makna Selisih -->
+          <div id="cmpPerfSummaryBanner" class="insight-banner" aria-live="polite"></div>
+          <div id="cmpStatSigBanner" class="cmp-sig-note mt-12 hidden" aria-live="polite"></div>
+
+          <!-- Kotak Cara Membaca -->
+          <details class="method-callout mt-14" id="cmpHowToRead">
+            <summary>
+              <span class="callout-title"><i data-lucide="book-open"></i><span>Cara membaca metrik: <span class="glossary-term" tabindex="0" data-glossary="Macro F1">Macro F1</span> vs <span class="glossary-term" tabindex="0" data-glossary="Accuracy">Accuracy</span></span></span>
+              <i data-lucide="chevron-down" class="callout-chevron"></i>
+            </summary>
+            <div class="callout-body">
+              <strong>Accuracy</strong> menghitung persentase tebakan benar secara keseluruhan, tetapi bisa menipu jika satu kelas sangat dominan (mis. Netral). <strong>Macro F1</strong> merata-ratakan skor F1 (<span class="glossary-term" tabindex="0" data-glossary="Precision">Precision</span> dan <span class="glossary-term" tabindex="0" data-glossary="Recall">Recall</span>) dari kelas Positif, Netral, dan Negatif secara setara, sehingga lebih adil untuk menilai keseimbangan klasifikasi di ketiga sentimen.
+            </div>
+          </details>
+
+          <!-- Tabel Perbandingan Metrik (Kolom Metrik Sticky di Mobile) -->
+          <div class="card mt-16">
+            <div class="card-header-flex">
+              <div>
+                <span class="section-kicker">METRIK DATA UJI (NOTEBOOK)</span>
+                <h3>Tabel Perbandingan Performa</h3>
+                <p class="muted-sm">Ikon mahkota menandai nilai tertinggi per baris; delta (▲/▼) dihitung relatif terhadap <strong>Pembanding utama</strong>.</p>
+              </div>
+              <div class="delta-legend muted-sm">
+                <span><strong style="color:var(--pos-text)">▲</strong> Lebih tinggi dari utama</span> •
+                <span><strong style="color:var(--neg-text)">▼</strong> Lebih rendah dari utama</span>
+              </div>
+            </div>
+            <div class="table-wrap scroll-shadow-wrap mt-12" tabindex="0" aria-label="Tabel perbandingan metrik 3 model">
+              <table id="tblCmpMetrics" class="cmp-sticky-first-col">
+                <thead id="tblCmpMetricsHead"></thead>
+                <tbody id="tblCmpMetricsBody"></tbody>
+              </table>
+            </div>
+            <p id="cmpExtraMetricsNotice" class="muted-sm mt-10 hidden"></p>
+          </div>
+
+          <!-- Grafik Grouped Bar Macro F1 & Accuracy + Grafik F1 per Kelas -->
+          <div class="grid-12 mt-16 align-stretch">
+            <div class="col-6">
+              <div class="chart-wrapper">
+                <div class="chart-top-bar">
+                  <span class="sub-label"><i data-lucide="bar-chart-3"></i> Macro F1 dan Accuracy (Data Uji)</span>
+                  <button type="button" class="btn-mini cmp-toggle-alt" data-chart-id="chartCmpMacroAcc" data-alt-id="altCmpMacroAcc" aria-pressed="false">
+                    <i data-lucide="table"></i> Tabel
+                  </button>
+                </div>
+                <div id="chartCmpMacroAcc" class="chart-canvas"></div>
+                <div id="altCmpMacroAcc" class="alt-chart-table hidden"></div>
+              </div>
+            </div>
+
+            <div class="col-6">
+              <div class="chart-wrapper">
+                <div class="chart-top-bar">
+                  <span class="sub-label"><i data-lucide="layers"></i> F1 per Kelas (Positif, Netral, Negatif)</span>
+                  <button type="button" class="btn-mini cmp-toggle-alt hidden" id="btnToggleCmpPerClass" data-chart-id="chartCmpPerClass" data-alt-id="altCmpPerClass" aria-pressed="false">
+                    <i data-lucide="table"></i> Tabel
+                  </button>
+                </div>
+                <div id="cmpPerClassEmpty" class="styled-empty-state compact">
+                  <p><strong>Data metrik per kelas belum tersedia di backend.</strong> Ekspor field <code>per_class_metrics</code> pada <code>metrics.json</code> dari notebook agar grafik F1 per kelas tampil otomatis.</p>
+                </div>
+                <div id="chartCmpPerClass" class="chart-canvas hidden"></div>
+                <div id="altCmpPerClass" class="alt-chart-table hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Confusion Matrix Heatmap (Desktop 3 kolom / Mobile Carousel) -->
+          <div class="card mt-16" id="cmpConfusionSection">
+            <div class="card-header-flex">
+              <div>
+                <span class="section-kicker">ANALISIS KESALAHAN KLASIFIKASI</span>
+                <h3><span class="glossary-term" tabindex="0" data-glossary="Confusion Matrix">Confusion Matrix</span> per Model</h3>
+                <p class="muted-sm">Dinormalisasi per baris (label aktual) untuk melihat pola salah tebak tiap algoritma.</p>
+              </div>
+              <div class="compare-segmented compact hidden" id="cmpCmModeGroup" role="group" aria-label="Mode tampilan nilai confusion matrix">
+                <button type="button" class="btn-chip active" data-cm-mode="percent">Persen (%)</button>
+                <button type="button" class="btn-chip" data-cm-mode="count">Jumlah</button>
+              </div>
+            </div>
+
+            <div id="cmpCmEmpty" class="styled-empty-state mt-14">
+              <p><strong>Data Confusion Matrix per model belum tersedia di <code>metrics.json</code> / <code>sentiment_model.joblib</code>.</strong> Sistem tidak menampilkan matriks palsu. Tambahkan field <code>confusion_matrix</code> (matriks 3×3 urutan Positif, Netral, Negatif) pada ekspor notebook agar 3 heatmap tampil otomatis.</p>
+            </div>
+
+            <div id="cmpCmGridWrap" class="hidden mt-14">
+              <div class="cmp-carousel-grid" id="cmpCmCarousel"></div>
+              <div class="cmp-carousel-dots" id="cmpCmDots" aria-label="Navigasi slide confusion matrix"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== SUB-PANEL 2: UJI LANGSUNG (1 KOMENTAR -> 3 MODEL) ==================== -->
+        <div id="cmpPanelLive" class="cmp-subpanel mt-20" role="tabpanel" aria-labelledby="cmpSubBtnLive">
+          <div class="card">
+            <div class="sub-box-header">
+              <div>
+                <span class="section-kicker">INFERENSI PARALEL 3 MODEL</span>
+                <h3>Uji Komentar yang Sama ke 3 Model</h3>
+              </div>
+              <span id="cmpLiveStatusPill" class="live-status-pill hidden" aria-live="polite">
+                <span class="mini-spinner" aria-hidden="true"></span> Menjalankan 3 model...
+              </span>
+            </div>
+
+            <div class="editorial-quote-box mt-10">
+              <div class="sub-box-header">
+                <span class="sub-label"><i data-lucide="quote"></i> Contoh Cepat</span>
+                <button type="button" id="btnCmpRandomExample" class="btn-mini"><i data-lucide="shuffle"></i> Acak contoh</button>
+              </div>
+              <div class="quick-examples" id="cmpQuickExamples" role="group" aria-label="Pilih contoh komentar untuk uji 3 model">
+                <button type="button" class="btn-chip" data-cat="Positif" data-example="Semangat terus mas Gibran, terima kasih sudah bekerja nyata untuk rakyat!">Positif</button>
+                <button type="button" class="btn-chip" data-cat="Negatif" data-example="Mantap banget mas Gibran, semangat mundurnya ya biar bisa fokus mabar GTA 6 di rumah!">Negatif (Sarkasme)</button>
+                <button type="button" class="btn-chip" data-cat="Netral" data-example="Apakah benar secara hukum kalau wapres mundur tetap mendapat uang pensiun dan tunjangan?">Netral</button>
+              </div>
+            </div>
+
+            <label for="cmpLiveInput" class="sub-label"><i data-lucide="pen-line"></i> Masukkan Komentar Uji</label>
+            <textarea id="cmpLiveInput" rows="3" placeholder="Ketik minimal 3 kata untuk perbandingan otomatis (debounce 500ms) atau tekan Ctrl+Enter..."></textarea>
+
+            <div class="action-group stack-mobile">
+              <button type="button" id="btnCmpRunLive" class="btn-primary">
+                <i data-lucide="scale"></i><span>Bandingkan 3 Model</span>
+              </button>
+              <button type="button" id="btnCmpClearLive" class="btn-outline">
+                <i data-lucide="eraser"></i><span>Bersihkan</span>
+              </button>
+              <button type="button" id="btnCmpCopyLive" class="btn-mini hidden">
+                <i data-lucide="copy"></i> Salin ringkasan
+              </button>
+              <button type="button" id="btnCmpExportLive" class="btn-mini hidden">
+                <i data-lucide="download"></i> Ekspor CSV
+              </button>
+            </div>
+
+            <!-- Catatan Permanen Kalibrasi Probabilitas -->
+            <div class="cmp-calibration-note mt-14" role="note">
+              <i data-lucide="info"></i>
+              <span>Probabilitas tiap model dihasilkan dengan <span class="glossary-term" tabindex="0" data-glossary="Kalibrasi">kalibrasi</span> berbeda sehingga tidak bisa dibandingkan langsung antar-model; bandingkan label dan urutan kelas, bukan besar persentase.</span>
+            </div>
+          </div>
+
+          <!-- Banner Kesepakatan 3 Model -->
+          <div id="cmpAgreementBanner" class="cmp-agreement-banner hidden mt-16" aria-live="polite"></div>
+
+          <!-- 3 Kartu Hasil Model Berdampingan -->
+          <div id="cmpLiveEmpty" class="styled-empty-state mt-16">
+            <p>Masukkan komentar atau pilih contoh cepat di atas untuk membandingkan prediksi, probabilitas, waktu inferensi (ms), dan kata kunci pendorong dari 3 model sekaligus.</p>
+          </div>
+          <div id="cmpLiveCardsGrid" class="cmp-3col-grid mt-16 hidden" aria-live="polite"></div>
+
+          <!-- Kata Kunci Bersama (Dipilih oleh ke-3 model) -->
+          <div id="cmpSharedKeywordsBox" class="card mt-14 hidden"></div>
+
+          <!-- Riwayat Uji Langsung (5 item terakhir dengan ikon kesepakatan) -->
+          <div class="card card-history mt-16">
+            <div class="history-header">
+              <div>
+                <h3><i data-lucide="history"></i> Riwayat Uji 3 Model</h3>
+                <p class="muted-sm">5 komentar terakhir — klik untuk memuat ulang hasil perbandingan.</p>
+              </div>
+              <span class="history-count mono" id="cmpLiveHistCount">0 / 5</span>
+            </div>
+            <div id="cmpLiveHistList" class="history-list">
+              <div class="history-empty">Belum ada riwayat perbandingan langsung pada sesi ini.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== SUB-PANEL 3: BATCH (CSV/XLSX -> 3 MODEL) ==================== -->
+        <div id="cmpPanelBatch" class="cmp-subpanel mt-20" role="tabpanel" aria-labelledby="cmpSubBtnBatch">
+          <div class="card">
+            <div class="card-header-flex">
+              <div>
+                <span class="section-kicker">EVALUASI BATCH 3 MODEL</span>
+                <h3>Bandingkan 3 Model pada Dataset CSV / XLSX yang Sama</h3>
+                <p class="muted">Jalankan ketiga model pada berkas yang sama untuk mengukur kesepakatan (<span class="glossary-term" tabindex="0" data-glossary="Cohen's kappa">Cohen's kappa</span>) dan membedah komentar yang diprediksi berbeda.</p>
+              </div>
+              <div class="action-group stack-mobile">
+                <button type="button" id="btnCmpBatchDemo" class="btn-primary">
+                  <i data-lucide="play"></i><span>Muat Demo Proyek (3 Model)</span>
+                </button>
+                <button type="button" id="btnCmpBatchRun" class="btn-secondary" disabled>
+                  <i data-lucide="file-spreadsheet"></i><span>Bandingkan File</span>
+                </button>
+                <button type="button" id="btnCmpBatchExport" class="btn-outline hidden">
+                  <i data-lucide="download"></i><span>Ekspor CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="dropzone-box mt-14" id="dzCmpBatch" data-file-input="cmpBatchFile" data-action-btn="btnCmpBatchRun" tabindex="0" role="button" aria-label="Area unggah file CSV atau XLSX untuk perbandingan batch 3 model">
+              <input type="file" id="cmpBatchFile" accept=".csv,.xlsx" class="sr-only-file" />
+              <div class="dz-prompt" id="dzCmpBatchPrompt">
+                <i data-lucide="upload-cloud" class="dz-icon"></i>
+                <div class="dz-prompt-text">
+                  <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih dari perangkat</span>
+                  <p class="muted-sm">Deteksi kolom otomatis dan pratinjau 5 baris; progres dihitung nyata per model (Model A → B → C).</p>
+                </div>
+              </div>
+              <div class="dz-preview hidden" id="dzCmpBatchPreview"></div>
+            </div>
+
+            <div id="cmpBatchInlineProgress" class="inline-progress-panel hidden mt-14" role="status" aria-live="polite"></div>
+          </div>
+
+          <div id="cmpBatchResultsArea" class="hidden mt-16">
+            <!-- 3 Stat Cards per Model -->
+            <div class="cmp-3col-grid" id="cmpBatchStatCards"></div>
+
+            <!-- Grouped Stacked 100% Bar + Matriks Kesepakatan 3x3 (Cohen's Kappa) -->
+            <div class="grid-12 mt-16 align-stretch">
+              <div class="col-7">
+                <div class="chart-wrapper">
+                  <div class="chart-top-bar">
+                    <span class="sub-label"><i data-lucide="bar-chart-horizontal"></i> Distribusi Sentimen 100% per Model</span>
+                    <button type="button" class="btn-mini cmp-toggle-alt" data-chart-id="chartCmpBatchDist" data-alt-id="altCmpBatchDist" aria-pressed="false">
+                      <i data-lucide="table"></i> Tabel
+                    </button>
+                  </div>
+                  <div id="chartCmpBatchDist" class="chart-canvas"></div>
+                  <div id="altCmpBatchDist" class="alt-chart-table hidden"></div>
+                </div>
+              </div>
+
+              <div class="col-5">
+                <div class="card" style="height:100%;">
+                  <span class="section-kicker">KESEPAKATAN ANTAR-MODEL</span>
+                  <h3 id="cmpBatchAgreeHeadline">Kesepakatan 3 Model</h3>
+                  <p class="muted-sm mt-10" id="cmpBatchAgreeDesc"></p>
+                  <div class="table-wrap mt-12" tabindex="0" aria-label="Matriks kesepakatan berpasangan 3x3 Cohen's kappa">
+                    <table id="tblCmpKappa" class="cmp-kappa-table"></table>
+                  </div>
+                  <p class="muted-sm mt-10">Skala <span class="glossary-term" tabindex="0" data-glossary="Cohen's kappa">Cohen's kappa</span> (κ): &lt; 0,40 rendah • 0,41–0,60 sedang • 0,61–0,80 kuat • &gt; 0,80 sangat kuat.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabel Komentar yang Diprediksi Berbeda / Sepakat -->
+            <div class="card mt-16">
+              <div class="card-header-flex">
+                <div>
+                  <span class="section-kicker">AUDIT PERBEDAAN PREDIKSI</span>
+                  <h3>Komentar yang Diprediksi Berbeda vs Sepakat</h3>
+                  <p class="muted-sm">Klik salah satu baris untuk memuat komentar ke sub-tab <strong>Uji Langsung</strong> dan membedah bobot katanya.</p>
+                </div>
+              </div>
+
+              <div class="table-controls-bar mt-12 mb-10">
+                <div class="search-box">
+                  <i data-lucide="search"></i>
+                  <input type="text" id="cmpDiffSearch" placeholder="Cari teks komentar..." aria-label="Cari komentar perbandingan batch" />
+                </div>
+                <div class="status-chips-row horizontal-scroll-chips" id="cmpDiffFilterChips" role="group" aria-label="Filter kesepakatan komentar">
+                  <button type="button" class="btn-chip active" data-diff-filter="DIFF">Hanya berbeda (<span class="mono" id="cntCmpDiff">0</span>)</button>
+                  <button type="button" class="btn-chip" data-diff-filter="AGREE">Hanya sepakat (<span class="mono" id="cntCmpAgree">0</span>)</button>
+                  <button type="button" class="btn-chip" data-diff-filter="ALL">Semua (<span class="mono" id="cntCmpAll">0</span>)</button>
+                </div>
+              </div>
+
+              <!-- Mobile Card List -->
+              <div id="cmpDiffMobileCards" class="mobile-card-list hidden"></div>
+
+              <!-- Desktop & Tablet Table -->
+              <div class="table-wrap scroll-shadow-wrap" id="cmpDiffTableWrap" tabindex="0" aria-label="Tabel perbedaan prediksi 3 model">
+                <table id="tblCmpDiff" class="fixed-table">
+                  <thead id="tblCmpDiffHead"></thead>
+                  <tbody id="tblCmpDiffBody"></tbody>
+                </table>
+              </div>
+
+              <div class="pagination-bar" id="cmpDiffPaginationBar">
+                <span class="muted-sm mono" id="cmpDiffPageInfo">Menampilkan 0 komentar</span>
+                <div class="pagination-btns">
+                  <button type="button" id="btnCmpDiffPrev" class="btn-mini" disabled>← Sebelumnya</button>
+                  <button type="button" id="btnCmpDiffNext" class="btn-mini" disabled>Berikutnya →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== SUB-PANEL 4: KETAHANAN HASIL (SEBELUM VS SESUDAH BOT) ==================== -->
+        <div id="cmpPanelRobust" class="cmp-subpanel mt-20" role="tabpanel" aria-labelledby="cmpSubBtnRobust">
+          <div id="cmpRobustReuseBanner" class="reuse-banner hidden" role="region" aria-label="Gunakan data dari tab sebelumnya">
+            <div class="reuse-banner-text">
+              <i data-lucide="link-2"></i>
+              <span id="cmpRobustReuseText">Data filter bot dari <strong>Tab 2/3</strong> sudah tersedia di memori sesi. Hitung komposisi sebelum vs sesudah bot untuk ketiga model sekaligus.</span>
+            </div>
+            <button type="button" id="btnCmpRobustReuse" class="btn-primary btn-sm">
+              <i data-lucide="play"></i> Gunakan hasil dari Tab 3
+            </button>
+          </div>
+
+          <div class="card mb-14" id="cmpRobustSourceCard">
+            <div class="card-header-flex">
+              <div>
+                <span class="section-kicker">SUMBER DATA UJI KETAHANAN</span>
+                <h3>Uji Konsistensi Pergeseran Filter Bot pada 3 Model</h3>
+                <p class="muted">Jalankan pada sampel demo proyek atau unggah file <strong>.csv</strong> / <strong>.xlsx</strong> (membutuhkan kolom komentar serta <code>Username</code>/<code>Platform</code> untuk penyaringan akun bot).</p>
+              </div>
+              <div class="action-group stack-mobile">
+                <button type="button" id="btnCmpRobustDemo" class="btn-primary">
+                  <i data-lucide="git-compare-arrows"></i><span>Jalankan Demo (3 Model)</span>
+                </button>
+                <button type="button" id="btnCmpRobustRunFile" class="btn-secondary" disabled>
+                  <i data-lucide="file-spreadsheet"></i><span>Analisis File (3 Model)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="dropzone-box mt-14" id="dzCmpRobust" data-file-input="cmpRobustFile" data-action-btn="btnCmpRobustRunFile" tabindex="0" role="button" aria-label="Area unggah file CSV atau XLSX untuk uji ketahanan 3 model">
+              <input type="file" id="cmpRobustFile" accept=".csv,.xlsx" class="sr-only-file" />
+              <div class="dz-prompt" id="dzCmpRobustPrompt">
+                <i data-lucide="upload-cloud" class="dz-icon"></i>
+                <div class="dz-prompt-text">
+                  <strong>Seret dan lepas file CSV / XLSX di sini</strong> atau <span class="dz-browse">pilih dari perangkat</span>
+                  <p class="muted-sm">Jika sudah mengunggah berkas di sub-tab <strong>Batch</strong> atau <strong>Tab 2/3</strong>, Anda dapat langsung menekan <strong>Analisis File (3 Model)</strong>.</p>
+                </div>
+              </div>
+              <div class="dz-preview hidden" id="dzCmpRobustPreview"></div>
+            </div>
+          </div>
+
+          <div id="cmpRobustInlineProgress" class="inline-progress-panel hidden mb-14" role="status" aria-live="polite"></div>
+
+          <div id="cmpRobustEmpty" class="styled-empty-state large">
+            <svg class="empty-svg lg" viewBox="0 0 180 100" fill="none" aria-hidden="true">
+              <rect x="14" y="18" width="44" height="64" rx="9" stroke="var(--accent)" stroke-width="1.8" />
+              <rect x="68" y="18" width="44" height="64" rx="9" stroke="#7C3AED" stroke-width="1.8" />
+              <rect x="122" y="18" width="44" height="64" rx="9" stroke="#0891B2" stroke-width="1.8" />
+            </svg>
+            <h3>Siap Menguji Ketahanan Pergeseran Opini di 3 Model</h3>
+            <p>Klik <strong>Jalankan Demo (3 Model)</strong> atau unggah dataset CSV/XLSX Anda di atas untuk memeriksa apakah arah pergeseran opini publik pasca-filter bot konsisten di ketiga algoritma.</p>
+          </div>
+
+          <div id="cmpRobustResults" class="hidden">
+            <div id="cmpRobustInsightBanner" class="insight-banner" aria-live="polite"></div>
+
+            <!-- 3 Pasang Bar 100% Bertingkat (Sebelum vs Sesudah) per Model -->
+            <div class="card mt-16">
+              <div class="card-header-flex">
+                <div>
+                  <span class="section-kicker">KOMPOSISI SEBELUM VS SESUDAH BOT PER MODEL</span>
+                  <h3>Tiga Pasang Bar 100% Bertingkat</h3>
+                </div>
+                <button type="button" class="btn-mini cmp-toggle-alt" data-chart-id="cmpRobustPairedWrap" data-alt-id="altCmpRobustPaired" aria-pressed="false">
+                  <i data-lucide="table"></i> Tabel
+                </button>
+              </div>
+              <div id="cmpRobustPairedWrap" class="cmp-3col-grid mt-14"></div>
+              <div id="altCmpRobustPaired" class="alt-chart-table hidden mt-12"></div>
+            </div>
+
+            <!-- Dot Plot Pergeseran Poin Negatif dengan Garis Nol -->
+            <div class="chart-wrapper mt-16">
+              <div class="chart-top-bar">
+                <span class="sub-label"><i data-lucide="git-commit-horizontal"></i> Dot Plot Pergeseran Proporsi Sentimen Negatif (Poin %)</span>
+                <button type="button" class="btn-mini cmp-toggle-alt" data-chart-id="chartCmpRobustDot" data-alt-id="altCmpRobustDot" aria-pressed="false">
+                  <i data-lucide="table"></i> Tabel
+                </button>
+              </div>
+              <div id="chartCmpRobustDot" class="chart-canvas" style="height:260px;"></div>
+              <div id="altCmpRobustDot" class="alt-chart-table hidden"></div>
+            </div>
+
+            <!-- Tabel Delta per Model per Kelas -->
+            <div class="card mt-16">
+              <div class="card-header-flex">
+                <div>
+                  <span class="section-kicker">RINCIAN DELTA PERGESERAN</span>
+                  <h3>Tabel Pergeseran per Model dan Kelas Sentimen</h3>
+                </div>
+                <button type="button" id="btnCmpRobustExport" class="btn-mini"><i data-lucide="download"></i> Ekspor CSV</button>
+              </div>
+              <div class="table-wrap scroll-shadow-wrap mt-12" tabindex="0" aria-label="Tabel pergeseran ketahanan 3 model">
+                <table id="tblCmpRobustDelta" class="cmp-sticky-first-col">
+                  <thead id="tblCmpRobustHead"></thead>
+                  <tbody id="tblCmpRobustBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
 
     <footer class="footer">
@@ -1204,6 +1655,26 @@ Hoax ini berita tidak benar</textarea>
     </div>
     <div class="drawer-body" id="drawerBodyContent"></div>
   </aside>
+
+  <!-- ==================== BOTTOM SHEET PEMILIH 3 MODEL (MOBILE TAB 4) ==================== -->
+  <div id="cmpModelSheetBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
+  <div id="cmpModelSheet" class="mobile-more-sheet hidden" role="dialog" aria-modal="true" aria-label="Pilih 3 model untuk dibandingkan">
+    <div class="sheet-drag-pill" aria-hidden="true"></div>
+    <div class="mobile-sheet-header">
+      <div>
+        <span class="section-kicker" style="margin:0;">PEMILIH MODEL TAB 4</span>
+        <h3>Pilih Tepat 3 Model</h3>
+      </div>
+      <button type="button" id="btnCloseCmpSheet" class="icon-btn" aria-label="Tutup pemilih model">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="mobile-sheet-body">
+      <p class="muted-sm">Pilih tepat 3 algoritma dan tentukan 1 sebagai <strong>Pembanding utama</strong>.</p>
+      <div id="cmpMobileSelectorGrid" class="cmp-mobile-selector-list"></div>
+      <button type="button" id="btnDoneCmpSheet" class="btn-primary mt-12" style="width:100%;">Terapkan Pilihan</button>
+    </div>
+  </div>
 
   <!-- ==================== MODUL: TOAST STACK, TUR 4 LANGKAH & GLOSARIUM ==================== -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
@@ -1247,5 +1718,6 @@ Hoax ini berita tidak benar</textarea>
   <div id="mainViewRoot" class="sr-only-file" aria-hidden="true"></div>
 
   <script src="/app.js"></script>
+  <script src="/compare.js"></script>
 </body>
 </html>

@@ -1,0 +1,551 @@
+/* ==========================================================================
+   MODUL 1: IDENTITAS 3 SLOT MODEL (AMBER ● A, VIOLET ■ B, CYAN ▲ C)
+   Warna dibedakan dari palet sentimen (teal/coral/steel-blue), kontras >= 4.5:1
+   ========================================================================== */
+:root {
+  --m0-accent: #D97706;
+  --m0-text: #9A4400;
+  --m0-soft: rgba(217, 119, 6, 0.13);
+  --m0-border: rgba(217, 119, 6, 0.44);
+
+  --m1-accent: #7C3AED;
+  --m1-text: #5B21B6;
+  --m1-soft: rgba(124, 58, 237, 0.12);
+  --m1-border: rgba(124, 58, 237, 0.42);
+
+  --m2-accent: #0891B2;
+  --m2-text: #0E7490;
+  --m2-soft: rgba(8, 145, 178, 0.12);
+  --m2-border: rgba(8, 145, 178, 0.42);
+}
+
+[data-theme="dark"] {
+  --m0-accent: #F59E0B;
+  --m0-text: #FBBF24;
+  --m0-soft: rgba(245, 158, 11, 0.18);
+  --m0-border: rgba(245, 158, 11, 0.48);
+
+  --m1-accent: #A78BFA;
+  --m1-text: #C4B5FD;
+  --m1-soft: rgba(167, 139, 250, 0.18);
+  --m1-border: rgba(167, 139, 250, 0.48);
+
+  --m2-accent: #22D3EE;
+  --m2-text: #67E8F9;
+  --m2-soft: rgba(34, 211, 238, 0.17);
+  --m2-border: rgba(34, 211, 238, 0.46);
+}
+
+/* Link cepat di dropdown model & mobile sheet */
+.model-dropdown-foot {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.model-compare-jump {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--eyebrow-color);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.model-compare-jump:hover {
+  background: var(--accent-cta);
+  color: var(--accent-cta-text);
+}
+
+/* ==========================================================================
+   MODUL 2: PEMILIH MODEL, SLOT BADGE & SUB-NAVIGASI TAB 4
+   ========================================================================== */
+.cmp-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--eyebrow-color);
+  border: 1px solid var(--accent-border);
+}
+
+.cmp-selector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.cmp-model-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cmp-pick-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-elevated);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--ease-smooth);
+  min-width: 0;
+}
+
+.cmp-pick-card.picked-0 { border-color: var(--m0-accent); background: var(--m0-soft); }
+.cmp-pick-card.picked-1 { border-color: var(--m1-accent); background: var(--m1-soft); }
+.cmp-pick-card.picked-2 { border-color: var(--m2-accent); background: var(--m2-soft); }
+
+.cmp-pick-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmp-pick-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+}
+
+.cmp-pick-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cmp-pick-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.cmp-pick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmp-primary-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cmp-primary-btn:hover { border-color: var(--accent); color: var(--text); }
+.cmp-primary-btn.is-primary {
+  background: var(--accent-cta);
+  color: var(--accent-cta-text);
+  border-color: var(--accent-cta);
+}
+
+/* Identitas Visual Tetap per Slot (Warna + Bentuk + Inisial) */
+.cmp-slot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-smooth), box-shadow 160ms ease;
+}
+.cmp-slot-pill.slot-0 { background: var(--m0-soft); color: var(--m0-text); border-color: var(--m0-border); }
+.cmp-slot-pill.slot-1 { background: var(--m1-soft); color: var(--m1-text); border-color: var(--m1-border); }
+.cmp-slot-pill.slot-2 { background: var(--m2-soft); color: var(--m2-text); border-color: var(--m2-border); }
+
+.cmp-shape-glyph {
+  font-size: 0.85em;
+  line-height: 1;
+}
+
+.cmp-active-slots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cmp-subnav-wrap { display: flex; align-items: center; }
+.cmp-subnav .btn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+}
+.cmp-subnav .btn-chip svg { width: 14px; height: 14px; }
+
+.cmp-subpanel { display: none; }
+.cmp-subpanel.active { display: block; animation: dashTabEnter 200ms var(--ease-smooth); }
+
+/* ==========================================================================
+   MODUL 3: PERFORMA (TABEL STICKY, CROWN, CATATAN SELISIH & CONFUSION MATRIX)
+   ========================================================================== */
+.cmp-sig-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--net-soft);
+  border: 1px solid rgba(107, 140, 174, 0.42);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.cmp-sig-note svg { width: 17px; height: 17px; color: var(--net-text); flex-shrink: 0; margin-top: 2px; }
+
+.cmp-best-cell { font-weight: 700; color: var(--text); }
+.cmp-crown-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -2px;
+  margin-right: 4px;
+  color: var(--accent);
+}
+.cmp-crown-icon svg { width: 14px; height: 14px; }
+
+.cmp-delta-sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  margin-top: 2px;
+}
+.cmp-delta-sub.up { color: var(--pos-text); }
+.cmp-delta-sub.down { color: var(--neg-text); }
+.cmp-delta-sub.base { color: var(--text-muted); }
+
+/* Kolom metrik sticky saat scroll horizontal */
+.cmp-sticky-first-col th:first-child,
+.cmp-sticky-first-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: calc(var(--z-table-sticky) + 1);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  min-width: 148px;
+}
+.cmp-sticky-first-col thead th:first-child {
+  background: var(--table-head);
+  z-index: calc(var(--z-table-sticky) + 2);
+}
+.cmp-sticky-first-col tbody tr:nth-child(even) td:first-child {
+  background: var(--surface-elevated);
+}
+
+/* Confusion Matrix 3 kolom / Carousel */
+.cmp-carousel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.cmp-cm-card {
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cmp-cm-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 0.78rem;
+}
+.cmp-cm-table th, .cmp-cm-table td {
+  border: none;
+  padding: 8px 6px;
+  text-align: center;
+  border-radius: 7px;
+  position: static;
+}
+.cmp-cm-table th { background: transparent; color: var(--text-muted); font-size: 0.72rem; }
+.cmp-cm-cell.is-diag { outline: 2px solid var(--accent); font-weight: 700; }
+.cmp-cm-err-note { font-size: 0.8rem; color: var(--text-muted); margin: 0; line-height: 1.45; }
+
+.cmp-carousel-dots {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cmp-dot-btn {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: var(--border-strong);
+  cursor: pointer;
+}
+.cmp-dot-btn.active { background: var(--accent); transform: scale(1.25); }
+
+/* ==========================================================================
+   MODUL 4: UJI LANGSUNG (3 KARTU, BANNER KESEPAKATAN, KATA BERSAMA)
+   ========================================================================== */
+.cmp-3col-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.cmp-calibration-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.81rem;
+  color: var(--text-muted);
+  line-height: 1.48;
+}
+.cmp-calibration-note svg { width: 16px; height: 16px; color: var(--eyebrow-color); flex-shrink: 0; margin-top: 2px; }
+
+.cmp-agreement-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.cmp-agreement-banner.all-agree {
+  background: var(--pos-soft);
+  border: 1.5px solid rgba(42, 157, 143, 0.48);
+  color: var(--text);
+}
+.cmp-agreement-banner.split-vote {
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent-border);
+  color: var(--text);
+}
+.cmp-agreement-left { display: inline-flex; align-items: center; gap: 10px; }
+.cmp-agreement-left svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+.cmp-live-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  transition: transform 180ms var(--ease-smooth), box-shadow 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+.cmp-live-card.slot-0 { border-top: 4px solid var(--m0-accent); }
+.cmp-live-card.slot-1 { border-top: 4px solid var(--m1-accent); }
+.cmp-live-card.slot-2 { border-top: 4px solid var(--m2-accent); }
+.cmp-live-card.is-dissenter { border-style: dashed; border-width: 2px; }
+
+.cmp-live-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cmp-latency-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.cmp-verdict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cmp-verdict-big {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.cmp-verdict-big.Positif { color: var(--pos-text); }
+.cmp-verdict-big.Negatif { color: var(--neg-text); }
+.cmp-verdict-big.Netral  { color: var(--net-text); }
+
+.cmp-kw-section {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-strong);
+}
+.cmp-kw-shared {
+  box-shadow: 0 0 0 2px var(--accent);
+  font-weight: 800;
+}
+
+.cmp-error-card-box {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--neg-soft);
+  border: 1px solid rgba(229, 96, 77, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+/* ==========================================================================
+   MODUL 5: BATCH & KETAHANAN (KAPPA 3x3, PAIRED BARS 3 MODEL)
+   ========================================================================== */
+.cmp-kappa-table {
+  min-width: 0;
+  width: 100%;
+  font-size: 0.8rem;
+}
+.cmp-kappa-table th, .cmp-kappa-table td {
+  text-align: center;
+  padding: 8px 6px;
+}
+.cmp-kappa-diag {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.cmp-kappa-val { font-weight: 700; display: block; }
+.cmp-kappa-sub { font-size: 0.7rem; color: var(--text-muted); display: block; }
+
+.cmp-robust-pair-card {
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.cmp-mini-stacked-track {
+  display: flex;
+  width: 100%;
+  height: 24px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.cmp-mini-seg {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cmp-mini-seg.Positif { background: var(--pos); }
+.cmp-mini-seg.Netral  { background: var(--net); }
+.cmp-mini-seg.Negatif { background: var(--neg); }
+
+/* ==========================================================================
+   MODUL 6: SOROT SILANG (CROSS-HIGHLIGHT) & RESPONSIF TAB 4
+   ========================================================================== */
+.cmp-cross-dim { opacity: 0.42; }
+.cmp-cross-focus {
+  box-shadow: 0 0 0 2.5px var(--accent), var(--shadow-hover) !important;
+  opacity: 1 !important;
+}
+.cmp-col-hl { background: var(--accent-soft) !important; }
+
+.cmp-mobile-selector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Tablet (768px - 1099px): 3 kolom bila muat, selector 3 kolom, carousel jika sempit */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .cmp-model-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cmp-3col-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cmp-carousel-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+  .cmp-cm-card { flex: 0 0 72%; scroll-snap-align: start; }
+  .cmp-carousel-dots { display: flex; }
+}
+
+/* Mobile (< 768px): Kartu bertumpuk, CM carousel, pemilih via bottom sheet, 4-tab bottom nav */
+@media (max-width: 767.98px) {
+  .cmp-3col-grid { grid-template-columns: 1fr; }
+  .cmp-carousel-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+  .cmp-cm-card { flex: 0 0 92%; scroll-snap-align: center; }
+  .cmp-carousel-dots { display: flex; }
+
+  #cmpDiffTableWrap { display: none !important; }
+  #cmpDiffMobileCards:not(.hidden) { display: flex; }
+
+  .cmp-subnav .btn-chip { padding: 6px 4px; font-size: 0.74rem; gap: 4px; }
+  .cmp-subnav .btn-chip svg { width: 13px; height: 13px; }
+  .cmp-pick-check { width: 22px; height: 22px; }
+  .cmp-primary-btn { min-height: 36px; padding: 6px 10px; }
+
+  /* Bottom nav 4 item rapi di 360px */
+  .segmented-tabs .tab-btn { font-size: 0.72rem; padding: 6px 2px; }
+}

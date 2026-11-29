@@ -147,7 +147,7 @@ img, svg, canvas { max-width: 100%; }
 
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
-.mobile-only { display: none; }
+.mobile-only { display: none !important; }
 .mt-10 { margin-top: 0.625rem; } .mt-12 { margin-top: 0.75rem; } .mt-14 { margin-top: 0.875rem; }
 .mt-16 { margin-top: 1rem; } .mt-20 { margin-top: 1.25rem; } .mt-24 { margin-top: 1.5rem; }
 .mb-10 { margin-bottom: 0.625rem; } .mb-14 { margin-bottom: 0.875rem; }
@@ -966,8 +966,8 @@ kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; paddi
    ========================================================================== */
 @media (max-width: 767.98px) {
   .desktop-tablet-only, .hide-mobile, .landing-links { display: none !important; }
-  .mobile-only { display: inline-flex; }
-  .sheet-drag-pill.mobile-only { display: block; width: 42px; height: 4px; border-radius: 999px; background: var(--border-strong); margin: 10px auto 2px; }
+  .mobile-only { display: inline-flex !important; }
+  .sheet-drag-pill.mobile-only { display: block !important; width: 42px; height: 4px; border-radius: 999px; background: var(--border-strong); margin: 10px auto 2px; }
   .mobile-status-dot { display: inline-block; }
 
   body {
@@ -1129,4 +1129,14 @@ kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; paddi
   }
   .p-layer { transform: none !important; }
   html.js .reveal { opacity: 1 !important; transform: none !important; }
+}
+/* Desktop (>= 1100px): pastikan judul "Opini Publik" tampil utuh bersama 4 tab */
+@media (min-width: 1100px) {
+  .dash-topbar-inner { gap: 8px; }
+  .dash-left { gap: 10px; }
+  .brand-link { flex-shrink: 0; }
+  .tab-btn { padding: 6px 10px; font-size: 0.82rem; }
+  .model-pill { max-width: 232px; padding: 6px 10px; }
+  #modelPillLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .settings-trigger { padding: 6px 9px; }
 }
