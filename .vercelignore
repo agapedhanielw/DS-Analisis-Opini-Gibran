@@ -1,0 +1,15 @@
+.venv
+venv
+__pycache__
+*.pyc
+.git
+.gitignore
+Ketentuan
+*.ipynb
+*.docx
+*.pdf
+app.py
+upgrade_phase*.py
+enable_model_switcher.py
+redesign_frontend.py
+prepare_vercel.py
