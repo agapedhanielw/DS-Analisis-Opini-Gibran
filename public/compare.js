@@ -393,7 +393,7 @@
     // Per-class metrics (Precision / Recall / F1 per Positif, Netral, Negatif) bila tersedia
     const hasPerClass = sel.some((m) => m.per_class_metrics && (m.per_class_metrics.Positif || m.per_class_metrics.Negatif));
     if (hasPerClass) {
-      ["Positif", "Netral", "Negatif"].forEach((cls) => {
+      ["Positif", "Negatif", "Netral"].forEach((cls) => {
         ["precision", "recall", "f1"].forEach((metric) => {
           const nice = metric === "f1" ? "F1" : metric === "precision" ? "Precision" : "Recall";
           rowsDef.push({
@@ -558,7 +558,7 @@
     const inst = SHARED.getChartInstance("chartCmpPerClass");
     if (!inst) return;
     const tc = SHARED.getThemeColors();
-    const classes = ["Positif", "Netral", "Negatif"];
+    const classes = ["Positif", "Negatif", "Netral"];
 
     inst.setOption({
       animationDuration: SHARED.REDUCED_MOTION ? 0 : 450,
@@ -594,15 +594,20 @@
     document.getElementById("cmpCmModeGroup").classList.toggle("hidden", !hasCm);
     if (!hasCm) return;
 
-    const labels = ["Positif", "Netral", "Negatif"];
+    const labels = ["Positif", "Negatif", "Netral"];
     const dark = SHARED.getTheme() === "dark";
     const car = document.getElementById("cmpCmCarousel");
 
     car.innerHTML = sel.map((m, slotIdx) => {
-      const mat = m.confusion_matrix;
-      if (!Array.isArray(mat) || mat.length !== 3) {
+      const rawMat = m.confusion_matrix;
+      if (!Array.isArray(rawMat) || rawMat.length !== 3) {
         return `<div class="cmp-cm-card" data-cross-slot="${slotIdx}">${slotBadgeHtml(slotIdx, m.name, true)}<p class="muted-sm">Matriks belum tersedia untuk model ini.</p></div>`;
       }
+
+      // Artefak diekspor dengan urutan [Positif, Netral, Negatif] -> permutasi [0, 2, 1] ke urutan notebook [Positif, Negatif, Netral]
+      const alreadyNbOrder = Array.isArray(m.cm_labels) && m.cm_labels[1] === "Negatif";
+      const perm = alreadyNbOrder ? [0, 1, 2] : [0, 2, 1];
+      const mat = perm.map((ri) => perm.map((ci) => rawMat[ri]?.[ci] ?? 0));
 
       // Cari pasangan kesalahan terbesar (off-diagonal)
       let worstVal = -1, worstActual = "", worstPred = "";
