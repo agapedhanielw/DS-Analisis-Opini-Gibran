@@ -1,4 +1,5 @@
 import sys
+import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
 from flask import Flask, jsonify, request
@@ -21,12 +22,30 @@ from src.predictor import (
 app = Flask(__name__, static_folder=str(ROOT_DIR / "public"), static_url_path="")
 
 
+@app.errorhandler(404)
+def handle_404(err):
+    return jsonify({
+        "status": "error",
+        "error": f"Endpoint tidak ditemukan: {request.path}",
+    }), 404
+
+
+@app.errorhandler(Exception)
+def handle_exception(exc):
+    return jsonify({
+        "status": "error",
+        "error": str(exc),
+        "detail": traceback.format_exc().splitlines()[-3:],
+    }), 500
+
+
 @app.route("/")
 def serve_frontend():
     return app.send_static_file("index.html")
 
 
 @app.route("/api/health", methods=["GET"])
+@app.route("/health", methods=["GET"])
 def api_health():
     try:
         sent_art, acc_art, metrics = get_artifacts()
@@ -38,10 +57,11 @@ def api_health():
             "metrics": metrics,
         })
     except Exception as exc:
-        return jsonify({"status": "error", "message": str(exc)}), 500
+        return jsonify({"status": "error", "error": str(exc)}), 500
 
 
 @app.route("/api/predict/single", methods=["POST"])
+@app.route("/predict/single", methods=["POST"])
 def api_predict_single():
     try:
         payload = request.get_json(silent=True) or {}
@@ -56,6 +76,7 @@ def api_predict_single():
 
 
 @app.route("/api/predict/batch", methods=["POST"])
+@app.route("/predict/batch", methods=["POST"])
 def api_predict_batch():
     try:
         threshold = float(request.form.get("threshold", 0.45))
@@ -76,6 +97,7 @@ def api_predict_batch():
 
 
 @app.route("/api/accounts/screen", methods=["POST"])
+@app.route("/accounts/screen", methods=["POST"])
 def api_screen_accounts():
     try:
         use_demo = request.form.get("use_demo", "false").lower() == "true"
@@ -109,6 +131,7 @@ def api_screen_accounts():
 
 
 @app.route("/api/hybrid", methods=["POST"])
+@app.route("/hybrid", methods=["POST"])
 def api_hybrid():
     try:
         threshold = float(request.form.get("threshold", 0.45))
