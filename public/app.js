@@ -70,6 +70,7 @@ let currentView = "landing";
 let currentTheme = "light";
 let activeTabId = "tab-sentimen";
 let selectedModelName = null;
+let activeAccountModelName = "Isolation Forest + K-Means (k=3)";
 let availableModelsList = [];
 const ECHARTS_MAP = new Map();
 const tabScrollMemory = { "tab-sentimen": 0, "tab-bot": 0, "tab-hybrid": 0, "tab-compare": 0 };
@@ -406,6 +407,7 @@ function updateActiveModelUI(m) {
   const hybM = document.getElementById("hybridModelName");
   if (hybM) hybM.textContent = m.name;
   renderModelDropdownOptions();
+  syncHeaderModelContext();
   syncLandingKpis();
 }
 
@@ -446,6 +448,140 @@ function renderModelDropdownOptions() {
   refreshIcons();
 }
 
+const JALUR_A_MODELS_INFO = [
+  { name: "Isolation Forest", role: "UTAMA • Anomali", active: true, meta: "n_estimators=300 • contamination=0,05 • ARI: 0,9426 • Dukung .predict()" },
+  { name: "K-Means (k=3)", role: "PROFILER • 3 Klaster", active: true, meta: "Silhouette: 0,4833 • DBI: 0,8117 • ARI: 0,9982 • Dukung .predict()" },
+  { name: "BIRCH (k=2)", role: "Pembanding", active: false, meta: "Silhouette: 0,6743 • DBI: 0,6608 • Terlalu kasar (hanya 2 klaster)" },
+  { name: "DBSCAN", role: "Pembanding", active: false, meta: "Silhouette: 0,7094 • Tidak mendukung .predict() untuk data baru" },
+  { name: "Agglomerative (k=3)", role: "Pembanding", active: false, meta: "Silhouette: 0,4752 • ARI: 0,9362 • Tidak mendukung .predict()" },
+  { name: "GMM (k=3)", role: "Pembanding", active: false, meta: "Silhouette: 0,4604 • DBI tertinggi (1,7815 / tumpang tindih)" },
+  { name: "Local Outlier Factor (LOF)", role: "Pembanding", active: false, meta: "Stabilitas ARI terendah (0,7928) pada uji ulang" },
+];
+
+function shortSentModelName(name) {
+  return String(name || "Linear SVM")
+    .replace(" (Calibrated)", "")
+    .replace("Logistic Regression", "Log. Reg.")
+    .replace("Multinomial Naive Bayes", "Multinomial NB")
+    .replace("Complement Naive Bayes", "Complement NB")
+    .replace("SGD Classifier", "SGD");
+}
+
+function syncHeaderModelContext() {
+  const pillBtn = document.getElementById("modelStatusPill");
+  const pillLbl = document.getElementById("modelPillLabel");
+  const mFull = document.getElementById("mobileFullModelLabel");
+  const ddKicker = document.querySelector("#modelDropdownMenu .dropdown-kicker");
+  const ddSub = document.querySelector("#modelDropdownMenu .dropdown-sub");
+  const ddFoot = document.querySelector("#modelDropdownMenu .model-dropdown-foot");
+  const mobSecTitle = document.querySelector("#mobileMoreSheet .mobile-sheet-section-title");
+  if (!pillBtn || !pillLbl) return;
+
+  const activeM = availableModelsList.find((m) => m.name === selectedModelName) || availableModelsList[0];
+  const sentName = activeM?.name || selectedModelName || "Linear SVM (Calibrated)";
+  const f1Txt = activeM?.test_macro_f1 != null ? fmtDec(activeM.test_macro_f1, 4) : "-";
+
+  pillBtn.classList.remove("ctx-jalur-a", "ctx-hybrid", "ctx-compare");
+
+  // --- MODUL 2: FILTER BOT (JALUR A: UNSUPERVISED) ---
+  if (activeTabId === "tab-bot") {
+    pillBtn.classList.add("ctx-jalur-a");
+    pillLbl.textContent = activeAccountModelName;
+    pillBtn.title = "Model Jalur A aktif: Isolation Forest + K-Means (k=3)";
+    if (mFull) mFull.textContent = `Jalur A: ${activeAccountModelName}`;
+    if (ddKicker) ddKicker.textContent = "MODEL PENYARINGAN BOT (JALUR A)";
+    if (ddSub) ddSub.textContent = "Unsupervised: Deteksi anomali & profil 3 klaster";
+    if (mobSecTitle) mobSecTitle.textContent = "Arsitektur Aktif Modul 2 (Jalur A)";
+    if (ddFoot) ddFoot.classList.add("hidden");
+
+    const jalurAHtml = JALUR_A_MODELS_INFO.map((item) => `
+      <div class="ctx-info-box ${item.active ? "active-jalur-a" : ""}">
+        <div class="ctx-info-title">
+          <span>${escapeHtml(item.name)}</span>
+          <span class="model-best-tag" style="${item.active ? "" : "background:var(--single-soft);color:var(--text-muted);"}">${escapeHtml(item.role)}</span>
+        </div>
+        <div class="ctx-info-meta">${escapeHtml(item.meta)}</div>
+      </div>`).join("");
+
+    ["modelDropdownList", "mobileModelList"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = jalurAHtml;
+    });
+    refreshIcons();
+    return;
+  }
+
+  // --- MODUL 3: INTEGRASI (JALUR A x JALUR B) ---
+  if (activeTabId === "tab-hybrid") {
+    pillBtn.classList.add("ctx-hybrid");
+    pillLbl.textContent = `IF+KM × ${shortSentModelName(sentName)}`;
+    pillBtn.title = `Hibrida: ${activeAccountModelName} × ${sentName}`;
+    if (mFull) mFull.textContent = `Hibrida: IF+K-Means × ${sentName}`;
+    if (ddKicker) ddKicker.textContent = "PIPELINE HIBRIDA (JALUR A × JALUR B)";
+    if (ddSub) ddSub.textContent = "Filter Bot tetap (IF+K-Means); pilih model sentimen Jalur B";
+    if (mobSecTitle) mobSecTitle.textContent = "Model Integrasi (Jalur A × Jalur B)";
+    if (ddFoot) ddFoot.classList.remove("hidden");
+
+    renderModelDropdownOptions();
+    const prefixHtml = `
+      <div class="ctx-info-box active-jalur-a">
+        <div class="ctx-info-title"><span>Jalur A: ${escapeHtml(activeAccountModelName)}</span><span class="model-best-tag">TETAP</span></div>
+        <div class="ctx-info-meta">Menyaring akun terindikasi bot sebelum agregasi sentimen</div>
+      </div>
+      <div class="ctx-divider-label">Pilih Model Sentimen Jalur B (5 Algoritma)</div>`;
+
+    ["modelDropdownList", "mobileModelList"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.insertAdjacentHTML("afterbegin", prefixHtml);
+    });
+    refreshIcons();
+    return;
+  }
+
+  // --- MODUL 4: BANDINGKAN 3 MODEL ---
+  if (activeTabId === "tab-compare") {
+    pillBtn.classList.add("ctx-compare");
+    pillLbl.textContent = "Mode Banding: 3 Model";
+    pillBtn.title = "Tab 4 membandingkan 3 model independen dari model aktif Tab 1–3";
+    if (mFull) mFull.textContent = `Tab 4: Mode Banding 3 Model (Aktif Tab 1–3: ${sentName})`;
+    if (ddKicker) ddKicker.textContent = "MODE PERBANDINGAN (TAB 4)";
+    if (ddSub) ddSub.textContent = "Pemilihan 3 model diatur langsung di kartu pemilih Tab 4";
+    if (mobSecTitle) mobSecTitle.textContent = "Info Mode Perbandingan (Tab 4)";
+    if (ddFoot) ddFoot.classList.add("hidden");
+
+    const infoHtml = `
+      <div class="ctx-info-box" style="border-color:rgba(124,58,237,0.42);background:rgba(124,58,237,0.08);">
+        <div class="ctx-info-title"><span>Perbandingan 3 Model Berdampingan</span><span class="model-best-tag">INDEPENDEN</span></div>
+        <div class="ctx-info-meta">Pilihan 3 model di Tab 4 tidak mengubah model aktif Tab 1–3.</div>
+      </div>
+      <div class="ctx-info-box">
+        <div class="ctx-info-title"><span>Model Aktif Tab 1 &amp; 3</span><span class="mono" style="font-size:0.74rem;">${escapeHtml(f1Txt)}</span></div>
+        <div class="ctx-info-meta">${escapeHtml(sentName)}</div>
+      </div>
+      <div class="ctx-info-box active-jalur-a">
+        <div class="ctx-info-title"><span>Filter Bot (Sub-tab Ketahanan)</span><span class="model-best-tag">JALUR A</span></div>
+        <div class="ctx-info-meta">${escapeHtml(activeAccountModelName)}</div>
+      </div>`;
+
+    ["modelDropdownList", "mobileModelList"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = infoHtml;
+    });
+    refreshIcons();
+    return;
+  }
+
+  // --- DEFAULT / MODUL 1: SENTIMEN (JALUR B) ---
+  pillLbl.textContent = `${sentName} (${f1Txt})`;
+  pillBtn.title = "Ganti dan bandingkan 5 model klasifikasi sentimen (Jalur B)";
+  if (mFull) mFull.textContent = `${sentName}, Macro F1 ${f1Txt}`;
+  if (ddKicker) ddKicker.textContent = "MODEL KLASIFIKASI (JALUR B)";
+  if (ddSub) ddSub.textContent = "5 algoritma dari eksperimen notebook";
+  if (mobSecTitle) mobSecTitle.textContent = "Pilih Model Klasifikasi (Jalur B)";
+  if (ddFoot) ddFoot.classList.remove("hidden");
+  renderModelDropdownOptions();
+}
+
 async function initHealth() {
   try {
     const res = await fetch("/api/health");
@@ -454,6 +590,7 @@ async function initHealth() {
       const f1 = data.metrics?.jalur_b_test_macro_f1_80_20 ?? null;
       const acc = data.metrics?.jalur_b_test_accuracy_80_20 ?? null;
       const defName = data.model_sentimen || "Linear SVM (Calibrated)";
+      activeAccountModelName = data.model_akun || "Isolation Forest + K-Means (k=3)";
       availableModelsList = Array.isArray(data.available_models) && data.available_models.length
         ? data.available_models
         : [{ name: defName, test_macro_f1: f1, test_accuracy: acc, is_best: true }];
@@ -592,6 +729,7 @@ function switchTab(tabBtn, skipHash = false) {
 
   updateTabPill();
   updateTabDoneIndicators();
+  syncHeaderModelContext();
   if (!skipHash && tabBtn.dataset.route) history.replaceState(null, "", `#/app/${tabBtn.dataset.route}`);
   window.scrollTo({ top: tabScrollMemory[activeTabId] || 0, behavior: "auto" });
   if (activeTabId === "tab-compare") window.__DS_COMPARE_HOOKS__?.onTabEntered?.();

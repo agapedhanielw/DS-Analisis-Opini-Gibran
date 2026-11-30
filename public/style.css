@@ -1140,3 +1140,52 @@ kbd { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; paddi
   #modelPillLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .settings-trigger { padding: 6px 9px; }
 }
+/* Contextual Header Model Pill & Dropdown Info (per Modul Tab 1-4) */
+.model-pill.ctx-jalur-a {
+  border-color: rgba(42, 157, 143, 0.45);
+  background: var(--pos-soft);
+}
+.model-pill.ctx-hybrid {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.model-pill.ctx-compare {
+  border-color: rgba(124, 58, 237, 0.42);
+  background: rgba(124, 58, 237, 0.10);
+}
+.ctx-info-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8rem;
+}
+.ctx-info-box.active-jalur-a {
+  background: var(--pos-soft);
+  border-color: rgba(42, 157, 143, 0.42);
+}
+.ctx-info-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+}
+.ctx-info-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.ctx-divider-label {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 6px 6px 2px;
+}
