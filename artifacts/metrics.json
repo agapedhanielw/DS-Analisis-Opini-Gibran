@@ -801,7 +801,7 @@
           "support": 268
         }
       },
-      "infer_ms_per_1k": 1.6,
+      "infer_ms_per_1k": 0.7,
       "model_size_kb": 117.7,
       "test_predictions": [
         "Negatif",
@@ -1550,7 +1550,7 @@
           "support": 268
         }
       },
-      "infer_ms_per_1k": 0.8,
+      "infer_ms_per_1k": 1.0,
       "model_size_kb": 117.4,
       "test_predictions": [
         "Negatif",
@@ -3048,7 +3048,7 @@
           "support": 268
         }
       },
-      "infer_ms_per_1k": 0.7,
+      "infer_ms_per_1k": 0.6,
       "model_size_kb": 272.9,
       "test_predictions": [
         "Negatif",

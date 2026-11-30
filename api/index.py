@@ -16,8 +16,13 @@ from src.predictor import (
     load_demo_csv_text,
     predict_single,
     predict_batch_from_rows,
-    screen_accounts_from_rows,
     run_hybrid_from_rows,
+)
+from src.account_alt_models import (
+    DEFAULT_ACCOUNT_MODEL,
+    get_available_account_models,
+    screen_accounts_with_model,
+    run_hybrid_with_account_model,
 )
 
 
@@ -78,8 +83,9 @@ def api_health():
         return jsonify({
             "status": "ok",
             "model_sentimen": sent_art.get("model_name", "Linear SVM (Calibrated)"),
-            "model_akun": acc_art.get("model_name", "Isolation Forest + K-Means (k=3)"),
+            "model_akun": DEFAULT_ACCOUNT_MODEL,
             "available_models": get_available_models(),
+            "available_account_models": get_available_account_models(),
             "metrics": metrics,
         })
     except Exception as exc:
@@ -126,14 +132,18 @@ def api_predict_batch():
 @app.route("/accounts/screen", methods=["POST"])
 def api_screen_accounts():
     try:
+        account_model_name = None
         use_demo = request.form.get("use_demo", "false").lower() == "true"
         if use_demo:
+            account_model_name = request.form.get("account_model_name") or None
             rows = parse_csv_rows(load_demo_csv_text())
         elif "file" in request.files:
+            account_model_name = request.form.get("account_model_name") or None
             f_obj = request.files["file"]
             rows = parse_uploaded_file_bytes(f_obj.read(), f_obj.filename or "")
         else:
             payload = request.get_json(silent=True) or {}
+            account_model_name = payload.get("account_model_name") or None
             platform = str(payload.get("platform", "YouTube")).strip()
             username = str(payload.get("username", "@akun_uji")).strip()
             interval_min = int(payload.get("interval_menit", 1))
@@ -150,8 +160,12 @@ def api_screen_accounts():
                 csv_lines.append(f'{platform},vid_simulasi,{dt_str},{username},"{safe_txt}"')
             rows = parse_csv_rows("\n".join(csv_lines))
 
-        accounts, summary = screen_accounts_from_rows(rows)
-        return jsonify({"ringkasan": summary, "data": accounts})
+        accounts, summary = screen_accounts_with_model(rows, account_model_name=account_model_name)
+        return jsonify({
+            "ringkasan": summary,
+            "data": accounts,
+            "model_akun_digunakan": account_model_name or DEFAULT_ACCOUNT_MODEL,
+        })
     except Exception as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -163,6 +177,8 @@ def api_hybrid():
         threshold = float(request.form.get("threshold", 0.45))
         use_demo = request.form.get("use_demo", "false").lower() == "true"
         model_name = request.form.get("model_name") or None
+        account_model_name = request.form.get("account_model_name") or None
+
         if use_demo:
             rows = parse_csv_rows(load_demo_csv_text())
         else:
@@ -171,7 +187,16 @@ def api_hybrid():
             f_obj = request.files["file"]
             rows = parse_uploaded_file_bytes(f_obj.read(), f_obj.filename or "")
 
-        return jsonify(run_hybrid_from_rows(rows, threshold=threshold, model_name=model_name))
+        if not account_model_name or account_model_name == DEFAULT_ACCOUNT_MODEL:
+            return jsonify(run_hybrid_from_rows(rows, threshold=threshold, model_name=model_name))
+        return jsonify(
+            run_hybrid_with_account_model(
+                rows,
+                threshold=threshold,
+                model_name=model_name,
+                account_model_name=account_model_name,
+            )
+        )
     except Exception as exc:
         return jsonify({"error": str(exc)}), 400
 

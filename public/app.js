@@ -448,15 +448,61 @@ function renderModelDropdownOptions() {
   refreshIcons();
 }
 
-const JALUR_A_MODELS_INFO = [
-  { name: "Isolation Forest", role: "UTAMA • Anomali", active: true, meta: "n_estimators=300 • contamination=0,05 • ARI: 0,9426 • Dukung .predict()" },
-  { name: "K-Means (k=3)", role: "PROFILER • 3 Klaster", active: true, meta: "Silhouette: 0,4833 • DBI: 0,8117 • ARI: 0,9982 • Dukung .predict()" },
-  { name: "BIRCH (k=2)", role: "Pembanding", active: false, meta: "Silhouette: 0,6743 • DBI: 0,6608 • Terlalu kasar (hanya 2 klaster)" },
-  { name: "DBSCAN", role: "Pembanding", active: false, meta: "Silhouette: 0,7094 • Tidak mendukung .predict() untuk data baru" },
-  { name: "Agglomerative (k=3)", role: "Pembanding", active: false, meta: "Silhouette: 0,4752 • ARI: 0,9362 • Tidak mendukung .predict()" },
-  { name: "GMM (k=3)", role: "Pembanding", active: false, meta: "Silhouette: 0,4604 • DBI tertinggi (1,7815 / tumpang tindih)" },
-  { name: "Local Outlier Factor (LOF)", role: "Pembanding", active: false, meta: "Stabilitas ARI terendah (0,7928) pada uji ulang" },
+const AVAILABLE_ACCOUNT_MODELS_FALLBACK = [
+  {
+    name: "Isolation Forest + K-Means (k=3)",
+    short_label: "Isolation Forest + K-Means",
+    category: "Anomali + 3 Klaster",
+    silhouette: 0.4833,
+    dbi: 0.8117,
+    ari: 0.9426,
+    is_best: true,
+    description: "Deteksi anomali utama (IF) + profil 3 klaster perilaku (K-Means)",
+  },
+  {
+    name: "K-Means (k=3)",
+    short_label: "K-Means (k=3)",
+    category: "Clustering (3 Klaster)",
+    silhouette: 0.4833,
+    dbi: 0.8117,
+    ari: 0.9982,
+    is_best: false,
+    description: "Jarak centroid ke klaster organik (ambang persentil ke-95)",
+  },
+  {
+    name: "BIRCH (k=2)",
+    short_label: "BIRCH (k=2)",
+    category: "Clustering (2 Klaster)",
+    silhouette: 0.6743,
+    dbi: 0.6608,
+    ari: 0.9659,
+    is_best: false,
+    description: "CF-Tree 2 klaster: memisahkan kelompok normal vs ekstrem",
+  },
+  {
+    name: "GMM (k=3)",
+    short_label: "GMM (k=3)",
+    category: "Probabilistik (3 Komponen)",
+    silhouette: 0.4604,
+    dbi: 1.7815,
+    ari: 0.9978,
+    is_best: false,
+    description: "Negative log-likelihood densitas Gaussian (5% paling janggal)",
+  },
 ];
+
+let availableAccountModelsList = [...AVAILABLE_ACCOUNT_MODELS_FALLBACK];
+let lastAccountRunMode = null;
+
+function fmtAxisCompact(v) {
+  const num = Number(v);
+  if (!Number.isFinite(num)) return "";
+  if (Math.abs(num) >= 1000) {
+    const k = num / 1000;
+    return `${(Number.isInteger(k) ? fmtInt(k) : fmtDec(k, 1))}rb`;
+  }
+  return fmtInt(num);
+}
 
 function shortSentModelName(name) {
   return String(name || "Linear SVM")
@@ -465,6 +511,70 @@ function shortSentModelName(name) {
     .replace("Multinomial Naive Bayes", "Multinomial NB")
     .replace("Complement Naive Bayes", "Complement NB")
     .replace("SGD Classifier", "SGD");
+}
+
+function shortAccModelName(name) {
+  const s = String(name || "Isolation Forest + K-Means (k=3)");
+  if (/isolation/i.test(s)) return "IF+K-Means";
+  if (/k-?means/i.test(s)) return "K-Means";
+  if (/birch/i.test(s)) return "BIRCH";
+  if (/gmm/i.test(s)) return "GMM";
+  return s;
+}
+
+function getCleanAccountModelDisplay(name) {
+  const found = availableAccountModelsList.find((m) => m.name === name);
+  if (found) return found.short_label || found.name;
+  if (/isolation/i.test(String(name || ""))) return "Isolation Forest + K-Means";
+  return String(name || "Isolation Forest + K-Means");
+}
+
+function buildAccountModelOptionHtml(m, idx) {
+  const sel = m.name === activeAccountModelName;
+  const metaParts = [];
+  if (m.silhouette != null) metaParts.push(`Sil: ${fmtDec(m.silhouette, 4)}`);
+  if (m.dbi != null) metaParts.push(`DBI: ${fmtDec(m.dbi, 4)}`);
+  if (m.ari != null) metaParts.push(`ARI: ${fmtDec(m.ari, 4)}`);
+  return `
+    <button type="button" class="model-option-btn ${sel ? "selected" : ""}" role="menuitemradio" aria-checked="${sel}" data-acc-model-idx="${idx}">
+      <div>
+        <div class="model-opt-title"><span>${escapeHtml(m.name)}</span>${m.is_best ? '<span class="model-best-tag">TERBAIK</span>' : ""}</div>
+        <div class="model-opt-meta">${escapeHtml(metaParts.join(" • "))}</div>
+      </div>
+      ${sel ? '<i data-lucide="check" class="model-opt-check"></i>' : ""}
+    </button>`;
+}
+
+function attachAccountModelOptionHandlers(containerEl) {
+  if (!containerEl) return;
+  containerEl.querySelectorAll("[data-acc-model-idx]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const chosen = availableAccountModelsList[Number(btn.dataset.accModelIdx)];
+      if (!chosen) return;
+      const changed = chosen.name !== activeAccountModelName;
+      activeAccountModelName = chosen.name;
+      syncHeaderModelContext();
+      closeModelDropdown();
+      closeMobileMoreSheet();
+
+      if (changed) {
+        showToast(`Model Jalur A diganti ke ${chosen.name}.`, "info", null, 2400);
+        const riskTitle = document.querySelector("#simLiveRiskBox .sim-risk-head .muted-sm");
+        if (riskTitle) riskTitle.innerHTML = `<strong>Meter Risiko Live</strong> (${escapeHtml(chosen.short_label || chosen.name)})`;
+        updateSimCounterAndLiveRisk();
+
+        if (activeTabId === "tab-bot" && lastAccountsData.length && lastAccountRunMode) {
+          if (lastAccountRunMode === "demo") {
+            await runAccountScreening("demo", document.getElementById("btnAccDemo"));
+          } else if (lastAccountRunMode === "upload" && parsedFilesCache.bot) {
+            await runAccountScreening("upload", document.getElementById("btnAccUpload"));
+          } else if (lastAccountRunMode === "sim") {
+            await runAccountScreening("sim", document.getElementById("btnAccSim"));
+          }
+        }
+      }
+    });
+  });
 }
 
 function syncHeaderModelContext() {
@@ -480,59 +590,56 @@ function syncHeaderModelContext() {
   const activeM = availableModelsList.find((m) => m.name === selectedModelName) || availableModelsList[0];
   const sentName = activeM?.name || selectedModelName || "Linear SVM (Calibrated)";
   const f1Txt = activeM?.test_macro_f1 != null ? fmtDec(activeM.test_macro_f1, 4) : "-";
+  const accCleanLabel = getCleanAccountModelDisplay(activeAccountModelName);
 
   pillBtn.classList.remove("ctx-jalur-a", "ctx-hybrid", "ctx-compare");
 
-  // --- MODUL 2: FILTER BOT (JALUR A: UNSUPERVISED) ---
+  // --- MODUL 2: FILTER BOT (JALUR A: 4 MODEL YANG MENDUKUNG .predict()) ---
   if (activeTabId === "tab-bot") {
     pillBtn.classList.add("ctx-jalur-a");
-    pillLbl.textContent = activeAccountModelName;
-    pillBtn.title = "Model Jalur A aktif: Isolation Forest + K-Means (k=3)";
+    pillLbl.textContent = accCleanLabel;
+    pillBtn.title = `Pilih model Jalur A aktif (${activeAccountModelName})`;
     if (mFull) mFull.textContent = `Jalur A: ${activeAccountModelName}`;
     if (ddKicker) ddKicker.textContent = "MODEL PENYARINGAN BOT (JALUR A)";
-    if (ddSub) ddSub.textContent = "Unsupervised: Deteksi anomali & profil 3 klaster";
-    if (mobSecTitle) mobSecTitle.textContent = "Arsitektur Aktif Modul 2 (Jalur A)";
+    if (ddSub) ddSub.textContent = "4 algoritma yang mendukung .predict() data baru";
+    if (mobSecTitle) mobSecTitle.textContent = "Pilih Model Jalur A (4 Algoritma)";
     if (ddFoot) ddFoot.classList.add("hidden");
 
-    const jalurAHtml = JALUR_A_MODELS_INFO.map((item) => `
-      <div class="ctx-info-box ${item.active ? "active-jalur-a" : ""}">
-        <div class="ctx-info-title">
-          <span>${escapeHtml(item.name)}</span>
-          <span class="model-best-tag" style="${item.active ? "" : "background:var(--single-soft);color:var(--text-muted);"}">${escapeHtml(item.role)}</span>
-        </div>
-        <div class="ctx-info-meta">${escapeHtml(item.meta)}</div>
-      </div>`).join("");
-
+    const accOptsHtml = availableAccountModelsList.map(buildAccountModelOptionHtml).join("");
     ["modelDropdownList", "mobileModelList"].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = jalurAHtml;
+      if (el) {
+        el.innerHTML = accOptsHtml;
+        attachAccountModelOptionHandlers(el);
+      }
     });
     refreshIcons();
     return;
   }
 
-  // --- MODUL 3: INTEGRASI (JALUR A x JALUR B) ---
+  // --- MODUL 3: INTEGRASI (JALUR A x JALUR B — KEDUANYA BISA DIPILIH) ---
   if (activeTabId === "tab-hybrid") {
     pillBtn.classList.add("ctx-hybrid");
-    pillLbl.textContent = `IF+KM × ${shortSentModelName(sentName)}`;
+    pillLbl.textContent = `${shortAccModelName(activeAccountModelName)} × ${shortSentModelName(sentName)}`;
     pillBtn.title = `Hibrida: ${activeAccountModelName} × ${sentName}`;
-    if (mFull) mFull.textContent = `Hibrida: IF+K-Means × ${sentName}`;
+    if (mFull) mFull.textContent = `Hibrida: ${shortAccModelName(activeAccountModelName)} × ${sentName}`;
     if (ddKicker) ddKicker.textContent = "PIPELINE HIBRIDA (JALUR A × JALUR B)";
-    if (ddSub) ddSub.textContent = "Filter Bot tetap (IF+K-Means); pilih model sentimen Jalur B";
+    if (ddSub) ddSub.textContent = "Pilih kombinasi model Filter Bot & Sentimen";
     if (mobSecTitle) mobSecTitle.textContent = "Model Integrasi (Jalur A × Jalur B)";
     if (ddFoot) ddFoot.classList.remove("hidden");
 
     renderModelDropdownOptions();
-    const prefixHtml = `
-      <div class="ctx-info-box active-jalur-a">
-        <div class="ctx-info-title"><span>Jalur A: ${escapeHtml(activeAccountModelName)}</span><span class="model-best-tag">TETAP</span></div>
-        <div class="ctx-info-meta">Menyaring akun terindikasi bot sebelum agregasi sentimen</div>
-      </div>
-      <div class="ctx-divider-label">Pilih Model Sentimen Jalur B (5 Algoritma)</div>`;
+    const accSectionHtml =
+      `<div class="ctx-divider-label">Model Filter Bot — Jalur A (4 Algoritma)</div>` +
+      availableAccountModelsList.map(buildAccountModelOptionHtml).join("") +
+      `<div class="ctx-divider-label">Model Sentimen — Jalur B (5 Algoritma)</div>`;
 
     ["modelDropdownList", "mobileModelList"].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.insertAdjacentHTML("afterbegin", prefixHtml);
+      if (el) {
+        el.insertAdjacentHTML("afterbegin", accSectionHtml);
+        attachAccountModelOptionHandlers(el);
+      }
     });
     refreshIcons();
     return;
@@ -555,11 +662,11 @@ function syncHeaderModelContext() {
         <div class="ctx-info-meta">Pilihan 3 model di Tab 4 tidak mengubah model aktif Tab 1–3.</div>
       </div>
       <div class="ctx-info-box">
-        <div class="ctx-info-title"><span>Model Aktif Tab 1 &amp; 3</span><span class="mono" style="font-size:0.74rem;">${escapeHtml(f1Txt)}</span></div>
+        <div class="ctx-info-title"><span>Model Sentimen Tab 1 &amp; 3</span><span class="mono" style="font-size:0.74rem;">${escapeHtml(f1Txt)}</span></div>
         <div class="ctx-info-meta">${escapeHtml(sentName)}</div>
       </div>
       <div class="ctx-info-box active-jalur-a">
-        <div class="ctx-info-title"><span>Filter Bot (Sub-tab Ketahanan)</span><span class="model-best-tag">JALUR A</span></div>
+        <div class="ctx-info-title"><span>Model Filter Bot Tab 2 &amp; 3</span><span class="model-best-tag">JALUR A</span></div>
         <div class="ctx-info-meta">${escapeHtml(activeAccountModelName)}</div>
       </div>`;
 
@@ -590,7 +697,10 @@ async function initHealth() {
       const f1 = data.metrics?.jalur_b_test_macro_f1_80_20 ?? null;
       const acc = data.metrics?.jalur_b_test_accuracy_80_20 ?? null;
       const defName = data.model_sentimen || "Linear SVM (Calibrated)";
-      activeAccountModelName = data.model_akun || "Isolation Forest + K-Means (k=3)";
+      if (Array.isArray(data.available_account_models) && data.available_account_models.length) {
+        availableAccountModelsList = data.available_account_models;
+      }
+      activeAccountModelName = availableAccountModelsList[0]?.name || "Isolation Forest + K-Means (k=3)";
       availableModelsList = Array.isArray(data.available_models) && data.available_models.length
         ? data.available_models
         : [{ name: defName, test_macro_f1: f1, test_accuracy: acc, is_best: true }];
@@ -2049,6 +2159,7 @@ function updateSimCounterAndLiveRisk() {
           username: document.getElementById("simUsername").value.trim() || "@akun_uji",
           interval_menit: parseInt(document.getElementById("simInterval").value || "1", 10),
           comments: lines,
+          account_model_name: activeAccountModelName,
         }),
       });
       const data = await res.json();
@@ -2100,20 +2211,46 @@ function renderAccountFunnel(summary) {
       trigger: "axis",
       axisPointer: { type: "shadow" },
       formatter: (params) => {
-        const lines = params.filter((p) => p.value > 0).map((p) => `${p.marker} ${p.seriesName}: <strong>${fmtInt(p.value)}</strong> (${fmtPct(total ? (p.value / total) * 100 : 0)})`);
+        const lines = params
+          .filter((p) => p.value > 0)
+          .map((p) => `${p.marker} ${p.seriesName}: <strong>${fmtInt(p.value)}</strong> (${fmtPct(total ? (p.value / total) * 100 : 0)})`);
         return `<strong>${params[0]?.axisValue || ""}</strong><br/>${lines.join("<br/>")}`;
       },
     },
-    grid: { top: 24, bottom: 48, left: 8, right: 16, containLabel: true },
-    legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
-    xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtInt(v) } },
-    yAxis: { type: "category", inverse: true, data: ["1. Total Akun", "2. Kelayakan", "3. Hasil IF"], axisLabel: { color: tc.text, fontSize: 12, fontWeight: 600 } },
+    grid: { top: 16, bottom: 78, left: 6, right: 16, containLabel: true },
+    legend: {
+      bottom: 2,
+      left: "center",
+      itemWidth: 11,
+      itemHeight: 9,
+      itemGap: 10,
+      textStyle: { color: tc.muted, fontSize: 11 },
+    },
+    xAxis: {
+      type: "value",
+      minInterval: 1,
+      splitNumber: 3,
+      splitLine: { lineStyle: { color: tc.grid } },
+      axisLabel: {
+        color: tc.muted,
+        fontSize: 11,
+        margin: 10,
+        hideOverlap: true,
+        formatter: fmtAxisCompact,
+      },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: ["1. Total Akun", "2. Kelayakan", "3. Hasil Filter"],
+      axisLabel: { color: tc.text, fontSize: 12, fontWeight: 600 },
+    },
     series: [
-      { name: "Total Akun", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: tc.accent, borderRadius: 4 }, data: [total, 0, 0] },
-      { name: "Data Tidak Cukup (1 Komen)", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Data Tidak Cukup (1 Komentar)"] }, data: [0, single, 0] },
-      { name: "Dievaluasi (>1 Komen)", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: "#6B8CAE" }, data: [0, multi, 0] },
-      { name: "Aktif Normal", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Aktif Normal (>1 Komentar)"] }, data: [0, 0, norm] },
-      { name: "Terindikasi Anomali", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Terindikasi Bot / Anomali"] }, data: [0, 0, bot] },
+      { name: "Total", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: tc.accent, borderRadius: 4 }, data: [total, 0, 0] },
+      { name: "1 Komen", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Data Tidak Cukup (1 Komentar)"] }, data: [0, single, 0] },
+      { name: ">1 Komen", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: "#6B8CAE" }, data: [0, multi, 0] },
+      { name: "Normal", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Aktif Normal (>1 Komentar)"] }, data: [0, 0, norm] },
+      { name: "Anomali", type: "bar", stack: "s", barMaxWidth: 26, itemStyle: { color: ACCOUNT_COLORS["Terindikasi Bot / Anomali"] }, data: [0, 0, bot] },
     ],
   }, true);
 }
@@ -2162,7 +2299,7 @@ function renderAccountsScatter() {
     },
     brush: { toolbox: ["rect"], xAxisIndex: 0, yAxisIndex: 0, brushStyle: { borderWidth: 1.5, color: "rgba(217,119,6,0.14)", borderColor: tc.accent } },
     toolbox: { show: false },
-    grid: { top: 38, bottom: 46, left: narrow ? 54 : 66, right: 16 },
+    grid: { top: 38, bottom: 48, left: narrow ? 58 : 76, right: 18 },
     legend: { top: 0, textStyle: { color: tc.muted, fontSize: 12 } },
     xAxis: {
       type: "value",
@@ -2179,7 +2316,7 @@ function renderAccountsScatter() {
       type: "value",
       name: narrow ? "Skor IF (↑ janggal)" : "Skor IF (lebih tinggi = lebih janggal)",
       nameLocation: "middle",
-      nameGap: narrow ? 38 : 48,
+      nameGap: narrow ? 42 : 56,
       axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtDec(v, 2) },
       splitLine: { lineStyle: { color: tc.grid } },
     },
@@ -2529,6 +2666,7 @@ function handleAccountResponse(data) {
 }
 
 async function runAccountScreening(mode, btnEl) {
+  lastAccountRunMode = mode;
   const cached = mode === "upload" ? parsedFilesCache.bot : null;
   if (mode === "upload" && !cached) { showToast("Unggah file CSV atau XLSX yang valid terlebih dahulu.", "error"); return; }
 
@@ -2553,6 +2691,7 @@ async function runAccountScreening(mode, btnEl) {
           username: document.getElementById("simUsername").value.trim() || "@akun_uji_coba",
           interval_menit: parseInt(document.getElementById("simInterval").value || "1", 10),
           comments,
+          account_model_name: activeAccountModelName,
         }),
       });
       const data = await res.json();
@@ -2562,7 +2701,7 @@ async function runAccountScreening(mode, btnEl) {
     } else if (mode === "demo") {
       lastSharedSource = { kind: "demo" };
       job.update(null, 2, "Menjalankan Isolation Forest + K-Means pada sampel demo proyek...");
-      const fd = new FormData(); fd.append("use_demo", "true");
+      const fd = new FormData(); fd.append("use_demo", "true"); fd.append("account_model_name", activeAccountModelName);
       const res = await fetch("/api/accounts/screen", { method: "POST", body: fd, signal: job.signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal memproses demo akun.");
@@ -2575,6 +2714,7 @@ async function runAccountScreening(mode, btnEl) {
         job.update(Math.round((i / chunks.length) * 100), i === 0 ? 1 : 2, `Mengevaluasi grup akun batch ${i + 1} dari ${chunks.length}...`);
         const fd = new FormData();
         fd.append("use_demo", "false");
+        fd.append("account_model_name", activeAccountModelName);
         fd.append("file", new Blob([rowsToCsvString(chunks[i])], { type: "text/csv;charset=utf-8" }), "acc_chunk.csv");
         const res = await fetch("/api/accounts/screen", { method: "POST", body: fd, signal: job.signal });
         const data = await res.json();
@@ -2769,9 +2909,9 @@ function renderHybridFlow(data) {
           return `<strong>${params[0]?.axisValue}</strong><br/>${items.join("<br/>")}`;
         },
       },
-      grid: { top: 14, bottom: 52, left: 6, right: 16, containLabel: true },
-      legend: { bottom: 0, textStyle: { color: tc.muted, fontSize: 12 } },
-      xAxis: { type: "value", minInterval: 1, splitNumber: 4, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 12, formatter: (v) => fmtInt(v) } },
+      grid: { top: 14, bottom: 78, left: 6, right: 16, containLabel: true },
+      legend: { bottom: 2, left: "center", itemWidth: 11, itemHeight: 9, itemGap: 8, textStyle: { color: tc.muted, fontSize: 11 } },
+      xAxis: { type: "value", minInterval: 1, splitNumber: 3, splitLine: { lineStyle: { color: tc.grid } }, axisLabel: { color: tc.muted, fontSize: 11, margin: 10, hideOverlap: true, formatter: fmtAxisCompact } },
       yAxis: { type: "category", inverse: true, data: ["1. Total", "2. Filter", "3. Bersih"], axisLabel: { color: tc.text, fontSize: 12, fontWeight: 600 } },
       series: [
         { name: "Total Komentar", type: "bar", stack: "f", barMaxWidth: 28, itemStyle: { color: tc.accent, borderRadius: 4 }, data: [data.total_sebelum, 0, 0] },
@@ -3154,6 +3294,7 @@ async function runHybrid(useDemo, btnEl, overrideParsed = null) {
       fd.append("threshold", getThreshold());
       fd.append("use_demo", "true");
       if (selectedModelName) fd.append("model_name", selectedModelName);
+      fd.append("account_model_name", activeAccountModelName);
       const res = await fetch("/api/hybrid", { method: "POST", body: fd, signal: job.signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal menjalankan demo integrasi.");
@@ -3171,6 +3312,7 @@ async function runHybrid(useDemo, btnEl, overrideParsed = null) {
         fd.append("threshold", getThreshold());
         fd.append("use_demo", "false");
         if (selectedModelName) fd.append("model_name", selectedModelName);
+        fd.append("account_model_name", activeAccountModelName);
         fd.append("file", new Blob([rowsToCsvString(chunks[i])], { type: "text/csv;charset=utf-8" }), "hyb_chunk.csv");
         const res = await fetch("/api/hybrid", { method: "POST", body: fd, signal: job.signal });
         const d = await res.json();
