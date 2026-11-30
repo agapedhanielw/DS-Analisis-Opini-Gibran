@@ -1,0 +1,313 @@
+/* ==========================================================================
+   MODUL 1: DESIGN TOKENS (TERANG & GELAP, 1 AKSEN AMBER, GRAIN & GLOW)
+   Referensi: Linear / Vercel (border 1px, grain 3.5%, glow halus), Stripe (aurora)
+   ========================================================================== */
+:root {
+  --ed-hairline: rgba(26, 26, 46, 0.09);
+  --ed-hairline-strong: rgba(26, 26, 46, 0.16);
+  --ed-glow-amber: 0 0 0 1px rgba(217, 119, 6, 0.28), 0 12px 32px -12px rgba(217, 119, 6, 0.18);
+  --ed-shadow-whisper: 0 1px 2px rgba(26, 26, 46, 0.03), 0 4px 14px rgba(26, 26, 46, 0.03);
+  --ed-spotlight: rgba(217, 119, 6, 0.065);
+  --ed-aurora-1: rgba(217, 119, 6, 0.14);
+  --ed-aurora-2: rgba(107, 140, 174, 0.12);
+  --ed-aurora-3: rgba(42, 157, 143, 0.10);
+  --ed-grain-opacity: 0.035;
+  --ed-dash-dot-opacity: 0.055;
+  --mx: 50vw;
+  --my: 30vh;
+}
+
+[data-theme="dark"] {
+  --ed-hairline: rgba(248, 250, 252, 0.09);
+  --ed-hairline-strong: rgba(248, 250, 252, 0.18);
+  --ed-glow-amber: 0 0 0 1px rgba(245, 158, 11, 0.36), 0 14px 36px -12px rgba(245, 158, 11, 0.22);
+  --ed-shadow-whisper: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 22px rgba(0, 0, 0, 0.22);
+  --ed-spotlight: rgba(245, 158, 11, 0.085);
+  --ed-aurora-1: rgba(245, 158, 11, 0.16);
+  --ed-aurora-2: rgba(56, 189, 248, 0.10);
+  --ed-aurora-3: rgba(42, 157, 143, 0.11);
+  --ed-grain-opacity: 0.04;
+  --ed-dash-dot-opacity: 0.055;
+}
+
+/* ==========================================================================
+   MODUL 2: TIPOGRAFI EDITORIAL & PENGURANGAN EYEBROW MONO
+   Referensi: Apple (tipografi raksasa, ruang kosong), OWID / Reuters (judul temuan)
+   ========================================================================== */
+.landing-title {
+  font-size: clamp(2.1rem, 5vw, 4.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+/* Angka kunci raksasa 72-112px di Landing Page */
+.kpi-landing-card {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--ed-hairline-strong);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 24px 4px 12px;
+}
+.kpi-value-xl {
+  font-size: clamp(3.1rem, 6.2vw, 5.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  min-height: 82px;
+  margin: 6px 0 8px;
+}
+
+/* Hapus eyebrow mono berulang dari sebagian besar kartu; sisakan hanya di Hero & Judul Seksi Utama */
+.card .section-kicker,
+.pipeline-diagram-card .section-kicker,
+.drawer-header .section-kicker {
+  display: none;
+}
+
+/* Judul temuan data-driven & sumber kecil di bawah chart */
+.ed-finding-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.ed-chart-source {
+  margin: 8px 4px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--ed-hairline);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   MODUL 3: BAHASA VISUAL BENTO & PENGURANGAN KARTU BERULANG
+   Referensi: Linear / Vercel (border 1px tipis, latar bertingkat, bento variatif)
+   ========================================================================== */
+.card {
+  border: 1px solid var(--ed-hairline-strong);
+  box-shadow: var(--ed-shadow-whisper);
+  transition: border-color 220ms var(--ease-smooth), box-shadow 220ms var(--ease-smooth);
+}
+
+/* Variasi bento: kartu hasil utama lebih tegas & ber-glow lembut, kartu riwayat lebih datar */
+.card-verdict-hero {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--ed-glow-amber);
+}
+.card-history {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--ed-hairline-strong);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 2px 4px;
+}
+.chart-wrapper {
+  background: var(--surface);
+  border: 1px solid var(--ed-hairline-strong);
+  border-radius: 14px;
+}
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--ed-hairline);
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   MODUL 4: ANIMASI LATAR (AURORA MESH LANDING, DOT GRID TENANG DASBOR, GRAIN)
+   Referensi: Stripe (mesh aurora), Linear (dot grid + spotlight + grain)
+   ========================================================================== */
+/* Grain statis 3.5% di atas latar (pointer-events: none, tanpa memengaruhi klik) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-content);
+  pointer-events: none;
+  opacity: var(--ed-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Lapis 1 Landing: Aurora mesh bergerak lambat (siklus 26 detik, hanya transform) */
+.p-layer-grad {
+  background:
+    radial-gradient(60% 55% at 18% 22%, var(--ed-aurora-1), transparent 65%),
+    radial-gradient(55% 50% at 82% 28%, var(--ed-aurora-2), transparent 65%),
+    radial-gradient(50% 55% at 62% 82%, var(--ed-aurora-3), transparent 65%),
+    var(--bg);
+}
+.p-layer-grad::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  background:
+    radial-gradient(45% 45% at 75% 25%, var(--ed-aurora-1), transparent 68%),
+    radial-gradient(40% 45% at 25% 75%, var(--ed-aurora-3), transparent 68%);
+  animation: edAuroraDrift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Latar Dasbor yang tenang: dot grid redup (<= 0.06) tanpa gerak besar */
+#dashboardView {
+  position: relative;
+}
+#dashboardView::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--ed-dash-dot-opacity);
+  background-image: radial-gradient(var(--text) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Spotlight mengikuti kursor — hanya pada perangkat dengan hover */
+@media (hover: hover) {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(520px circle at var(--mx) var(--my), var(--ed-spotlight), transparent 65%);
+  }
+  .card:hover {
+    border-color: var(--accent-border);
+  }
+}
+
+@keyframes edAuroraDrift {
+  0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50%  { transform: translate3d(3%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(-2%, 3%, 0) scale(1.02); }
+}
+
+/* Kontrol "Kurangi animasi" & prefers-reduced-motion */
+.ed-motion-row {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ed-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion="true"] .p-layer { transform: none !important; }
+html[data-reduce-motion="true"] .reveal { opacity: 1 !important; transform: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p-layer-grad::before { animation: none !important; }
+}
+
+/* ==========================================================================
+   MODUL 5: MODE "RINGKASAN HASIL" BERGAYA CERITA (SPOTIFY WRAPPED)
+   ========================================================================== */
+.story-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tour);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  animation: viewCrossfade 240ms var(--ease-smooth);
+}
+.story-top {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.story-bars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.story-bar-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+.story-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 260ms var(--ease-smooth);
+}
+.story-bar-track.done .story-bar-fill,
+.story-bar-track.active .story-bar-fill { width: 100%; }
+
+.story-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.story-stage {
+  max-width: 720px;
+  width: 100%;
+  margin: auto;
+  padding: 24px 0;
+  text-align: left;
+}
+.story-slide-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--eyebrow-color);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.story-giant-num {
+  font-family: var(--font-mono);
+  font-size: clamp(3.4rem, 11vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  margin: 14px 0 12px;
+  color: var(--text);
+}
+.story-slide-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.55rem, 3.6vw, 2.5rem);
+  line-height: 1.18;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+.story-slide-desc {
+  font-size: clamp(0.96rem, 1.4vw, 1.1rem);
+  color: var(--text-muted);
+  max-width: 580px;
+  line-height: 1.65;
+  margin: 0;
+}
+.story-foot {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
