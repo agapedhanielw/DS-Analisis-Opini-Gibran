@@ -318,65 +318,515 @@ def preprocess_indonesian_text(
 
 
 # === BEGIN SARCASM V5 UPGRADE ===
-LAUGHTER_RE = re.compile(
-    r"^(?:(?:ha){2,}h?|(?:he){2,}h?|(?:hi){2,}h?|(?:ho){2,}h?|"
-    r"(?:wk){2,}w?|(?:kw){2,}k?|(?:xi){2,}x?|(?:wkw)+k?|(?:awok)+w?k?|(?:wkow)+k?)$"
-)
+import unicodedata as _unicodedata
+
+SLANG_MAP_ID = {
+    # 1. Kata negasi lintas bahasa (Indonesia, Jawa, Sunda, Minang, Betawi, Timur, Inggris)
+    "gak": "tidak", "ga": "tidak", "nggak": "tidak", "ngga": "tidak", "enggak": "tidak",
+    "gk": "tidak", "tdk": "tidak", "kagak": "tidak", "kaga": "tidak", "kgk": "tidak",
+    "tak": "tidak", "ndak": "tidak", "nda": "tidak", "ora": "tidak", "orak": "tidak", "ra": "tidak",
+    "teu": "tidak", "henteu": "tidak", "indak": "tidak", "tra": "tidak", "trada": "tidak ada",
+    "tarada": "tidak ada", "not": "tidak", "no": "tidak", "never": "tidak", "dont": "jangan", "don": "jangan",
+    "gakan": "tidak akan", "gakakan": "tidak akan", "moal": "tidak akan",
+    "blm": "belum", "blom": "belum", "durung": "belum",
+    "jgn": "jangan", "jangn": "jangan", "ojo": "jangan", "ulah": "jangan", "jan": "jangan",
+    "bkn": "bukan", "bukn": "bukan", "dudu": "bukan",
+    "tnp": "tanpa", "ogah": "tidak mau",
+
+    # 2. Kata penghubung, preposisi & keterangan umum (Indonesia + Daerah)
+    "yg": "yang", "yng": "yang",
+    "dgn": "dengan", "dg": "dengan", "dngn": "dengan",
+    "krn": "karena", "karna": "karena", "krna": "karena",
+    "tp": "tapi", "tpi": "tapi", "ttpi": "tetapi",
+    "utk": "untuk", "untk": "untuk",
+    "dr": "dari", "dri": "dari",
+    "dlm": "dalam", "dalm": "dalam",
+    "pd": "pada", "pda": "pada",
+    "sm": "sama", "sma": "sama",
+    "jg": "juga", "jga": "juga",
+    "dn": "dan",
+    "smp": "sampai", "smpe": "sampai", "sampe": "sampai",
+    "spt": "seperti", "sprt": "seperti", "kyk": "seperti", "kayak": "seperti", "kek": "seperti", "bantuak": "seperti",
+    "ttg": "tentang", "tntg": "tentang",
+    "sbg": "sebagai",
+    "pdhl": "padahal", "walau": "walaupun", "sanajan": "walaupun",
+    "klo": "kalau", "kl": "kalau", "klw": "kalau", "kalu": "kalau", "klu": "kalau", "klok": "kalau",
+    "biar": "agar", "spy": "supaya",
+    "ato": "atau", "ataw": "atau",
+    "tsb": "tersebut", "dll": "dan lain lain", "dsb": "dan sebagainya", "dst": "dan seterusnya",
+    "wae": "saja", "ae": "saja", "bae": "saja", "hungkul": "saja", "mung": "cuma", "mek": "cuma", "tok": "saja",
+    "pisan": "banget", "tenan": "benar", "tenanan": "benar", "kabeh": "semua", "akeh": "banyak", "sitik": "sedikit",
+    "piye": "bagaimana", "pie": "bagaimana", "kumaha": "bagaimana", "gimane": "bagaimana", "baa": "bagaimana",
+    "ngopo": "kenapa", "naha": "kenapa", "ngapa": "kenapa", "kenape": "kenapa",
+    "opo": "apa", "naon": "apa", "ape": "apa", "apo": "apa", "sopo": "siapa", "saha": "siapa",
+    "mbuh": "tidak tahu", "embuh": "tidak tahu",
+
+    # 3. Kata ganti & sapaan
+    "sy": "saya", "sya": "saya", "gw": "saya", "gue": "saya", "gua": "saya", "aku": "saya", "ane": "saya", "aing": "saya",
+    "lu": "kamu", "lo": "kamu", "elu": "kamu", "ente": "kamu", "km": "kamu", "maneh": "kamu", "sia": "kamu",
+    "dy": "dia", "org": "orang", "orng": "orang", "wong": "orang", "uwong": "orang",
+    "bpk": "bapak", "bp": "bapak",
+    "sdr": "saudara", "bro": "saudara", "bre": "saudara",
+
+    # 4. Bahasa kasar, umpatan, penolakan keras & slang negatif (Indonesia)
+    "gblk": "goblok", "goblog": "goblok", "goblokk": "goblok", "gblg": "goblok",
+    "tll": "tolol", "tlol": "tolol", "tololl": "tolol",
+    "dongo": "bodoh", "dongok": "bodoh", "bego": "bodoh", "begok": "bodoh", "bgo": "bodoh",
+    "bloon": "bodoh", "blon": "bodoh", "oon": "bodoh", "pekok": "bodoh", "geblek": "bodoh",
+    "gebleg": "bodoh", "koplak": "bodoh", "koplok": "bodoh", "pandir": "bodoh", "dungu": "bodoh",
+    "bodo": "bodoh", "bdh": "bodoh", "idiot": "bodoh", "idiotic": "bodoh", "somplak": "bodoh", "bahlul": "bodoh",
+    "sinting": "gila", "sarap": "gila", "sableng": "gila", "gilak": "gila", "edan": "gila",
+    "ngaco": "ngawur", "asbun": "ngawur", "ngasal": "ngawur", "ngelantur": "ngawur",
+    "anjg": "anjing", "ajg": "anjing", "anjng": "anjing", "anying": "anjing", "ajng": "anjing",
+    "anjir": "anjing", "anjay": "anjing", "anjrit": "anjing", "anj": "anjing",
+    "bgst": "bangsat", "bngst": "bangsat", "bangsad": "bangsat",
+    "bct": "bacot", "bacod": "bacot", "cocot": "bacot", "nyocot": "bacot", "nyinyir": "nyinyir", "bacotan": "bacot",
+    "taik": "tai", "taek": "tai",
+    "kntl": "kontol", "jmbt": "jembut", "mmk": "memek",
+    "bjngan": "bajingan", "brngsk": "brengsek", "brengsek": "brengsek",
+    "kampret": "kampret", "bajingan": "bajingan", "keparat": "keparat", "setan": "setan", "iblis": "iblis",
+    "biadab": "biadab", "laknat": "laknat", "najis": "najis", "jahanam": "jahanam",
+    "ampas": "sampah", "sampah": "sampah", "beban": "beban", "benalu": "beban", "parasit": "beban",
+    "muna": "munafik", "munafik": "munafik", "penjilat": "penjilat", "pengecut": "pengecut",
+    "penipu": "penipu", "pembohong": "pembohong", "nipu": "tipu", "boong": "bohong", "ngibul": "bohong",
+    "korup": "korupsi", "koruptor": "korupsi", "maling": "korupsi", "rampok": "korupsi", "garong": "korupsi",
+    "dzalim": "zalim", "zolim": "zalim",
+    "ancur": "hancur", "bobrok": "bobrok", "burik": "buruk", "jelek": "buruk",
+    "busuk": "buruk", "payah": "buruk", "cacat": "gagal", "zonk": "gagal", "garing": "buruk",
+    "cemen": "lemah", "cupu": "lemah", "alay": "buruk", "norak": "buruk", "lebay": "pencitraan",
+    "enek": "muak", "eneg": "muak", "jijik": "muak", "memuakkan": "muak", "memalukan": "malu", "tengsin": "malu",
+    "kesel": "kesal", "sebel": "kesal", "gondok": "kesal", "bosen": "bosan", "ngeyel": "keras kepala",
+    "bundir": "serangan_ekstrem", "mampus": "serangan_ekstrem", "modar": "serangan_ekstrem",
+    "matek": "serangan_ekstrem", "enyah": "serangan_ekstrem", "musnah": "serangan_ekstrem", "mati": "serangan_ekstrem",
+    "mndr": "mundur", "mundr": "mundur", "lengser": "mundur", "lengserkan": "mundur",
+    "pecat": "mundur", "copot": "mundur", "turunkan": "mundur", "out": "mundur",
+    "saluut": "salut", "respect": "salut",
+    "mabar": "maingame", "tamatin": "maingame",
+
+    # 5. Bahasa Inggris (Profanity, Slang Negatif, Politik, Sarkasme, & Positif)
+    "fuck": "bangsat", "fucking": "bangsat", "fucked": "hancur", "fck": "bangsat", "fuk": "bangsat",
+    "fk": "bangsat", "wtf": "bangsat", "stfu": "bacot", "gtfo": "mundur", "af": "banget",
+    "shit": "sampah", "bullshit": "bohong", "shitty": "buruk", "crap": "sampah", "crappy": "buruk",
+    "garbage": "sampah", "trash": "sampah", "rubbish": "sampah", "junk": "sampah", "scum": "sampah",
+    "pathetic": "malu", "stupid": "bodoh", "dumb": "bodoh", "dumbass": "bodoh", "moron": "bodoh",
+    "imbecile": "bodoh", "retard": "bodoh", "retarded": "bodoh", "brainless": "bodoh", "clueless": "bodoh",
+    "fool": "bodoh", "foolish": "bodoh", "noob": "bodoh",
+    "bitch": "anjing", "bastard": "bangsat", "asshole": "bangsat", "dick": "bangsat", "dickhead": "bangsat",
+    "cunt": "bangsat", "prick": "bangsat", "jerk": "bangsat", "douche": "bangsat", "douchebag": "bangsat",
+    "motherfucker": "bangsat", "mf": "bangsat", "sonofabitch": "bangsat",
+    "damn": "sialan", "dammit": "sialan", "hell": "buruk", "sucks": "buruk", "suck": "buruk",
+    "worst": "buruk", "terrible": "buruk", "horrible": "buruk", "awful": "buruk", "bad": "buruk",
+    "disgusting": "muak", "nasty": "buruk", "ugly": "buruk", "toxic": "buruk", "lame": "buruk", "mid": "buruk",
+    "fail": "gagal", "failed": "gagal", "failure": "gagal", "flop": "gagal", "loser": "gagal",
+    "useless": "beban", "worthless": "beban", "hopeless": "gagal", "incompetent": "tidak kompeten",
+    "clown": "lawak", "circus": "lawak", "joke": "lawak", "funny": "lawak", "hilarious": "lawak",
+    "cringe": "malu", "embarrassing": "malu", "shame": "malu", "shameful": "malu", "disgrace": "malu",
+    "disappointed": "kecewa", "disappointing": "kecewa",
+    "liar": "pembohong", "lie": "bohong", "lies": "bohong", "lying": "bohong", "fake": "palsu",
+    "fraud": "penipu", "scam": "penipu", "scammer": "penipu", "corrupt": "korupsi", "corruptor": "korupsi",
+    "corruption": "korupsi", "nepo": "nepotisme", "nepobaby": "nepotisme", "dynasty": "politik dinasti",
+    "puppet": "boneka", "hypocrite": "munafik", "arrogant": "sombong", "selfish": "sombong",
+    "delusional": "halusinasi", "delulu": "halusinasi", "insane": "gila", "crazy": "gila",
+    "nonsense": "ngawur", "absurd": "ngawur", "ridiculous": "ngawur", "weird": "aneh", "strange": "aneh",
+    "sus": "aneh", "suspicious": "aneh", "shady": "curang", "rigged": "curang", "cheat": "curang",
+    "resign": "mundur", "stepdown": "mundur", "impeach": "mundur", "fired": "mundur", "boycott": "tolak",
+    "hate": "benci", "hated": "benci", "annoying": "kesal", "boring": "bosan", "overrated": "pencitraan",
+    "cooked": "hancur", "doomed": "hancur", "smh": "geleng kepala", "facepalm": "tepuk jidat",
+    # Bahasa Inggris Positif
+    "good": "bagus", "great": "hebat", "awesome": "keren", "amazing": "hebat", "excellent": "bagus",
+    "best": "terbaik", "goat": "terbaik", "legend": "hebat", "based": "mantap", "valid": "benar",
+    "nice": "bagus", "cool": "keren", "lit": "keren", "solid": "mantap", "nocap": "benar",
+    "brilliant": "cerdas", "genius": "cerdas", "intelligent": "cerdas", "wise": "cerdas",
+    "honest": "jujur", "humble": "rendah hati", "kind": "baik", "helpful": "membantu",
+    "support": "dukung", "proud": "bangga", "love": "cinta", "win": "menang", "winner": "menang",
+    "success": "sukses", "progress": "maju", "congrats": "selamat", "congratulations": "selamat",
+    "thank": "terima kasih", "thanks": "terima kasih", "thx": "terima kasih",
+    "kudos": "salut", "salute": "salut", "appreciate": "salut", "brave": "berani",
+
+    # 6. Bahasa Jawa (Kasar, Slang Jawa Timuran/Tengah/DIY, & Positif)
+    "jancok": "bangsat", "jancuk": "bangsat", "dancok": "bangsat", "dancuk": "bangsat",
+    "jancik": "bangsat", "cok": "bangsat", "cuk": "bangsat", "coeg": "bangsat", "cukk": "bangsat",
+    "diamput": "bangsat", "diancok": "bangsat", "diancuk": "bangsat", "mbokne": "bangsat",
+    "matamu": "bangsat", "ndasmu": "bodoh", "cangkem": "bacot", "cangkemu": "bacot",
+    "cangkemmu": "bacot", "cocote": "bacot", "cocotmu": "bacot", "lambe": "bacot", "lambemu": "bacot",
+    "bacotmu": "bacot", "asu": "anjing", "asuu": "anjing", "kirik": "anjing", "celeng": "anjing",
+    "bajindul": "bajingan", "bedes": "anjing", "wedhus": "bodoh", "kebo": "bodoh",
+    "gendeng": "gila", "gemblung": "gila", "kentir": "gila", "kenthir": "gila",
+    "ngapusi": "bohong", "mbujuki": "bohong", "goroh": "bohong", "bujuki": "bohong",
+    "ndableg": "sombong", "kemaki": "sombong", "keminter": "sombong", "kemlinthi": "sombong", "umuk": "omong kosong",
+    "elek": "buruk", "ajur": "hancur", "remuk": "hancur", "bosok": "buruk", "mboseni": "bosan",
+    "ngisin": "malu", "ngisinisini": "malu", "isin": "malu", "gelo": "kecewa", "kuciwa": "kecewa",
+    "pegel": "kesal", "mangkel": "kesal", "anyel": "kesal", "jengkel": "kesal",
+    "minggat": "mundur", "lungo": "mundur", "medun": "mundur", "munduro": "mundur",
+    "ngguyu": "tawa_sarkas", "ndagel": "lawak", "culun": "bodoh",
+    # Positif Jawa
+    "apik": "bagus", "sae": "bagus", "mantep": "mantap", "gandos": "bagus", "paten": "mantap",
+    "sregep": "rajin", "maturnuwun": "terima kasih", "matursuwun": "terima kasih",
+    "suwun": "terima kasih", "nuwun": "terima kasih", "mugi": "semoga", "mugo": "semoga",
+
+    # 7. Bahasa Sunda (Kasar, Slang, & Positif)
+    "boloho": "bodoh", "belegug": "bodoh", "geloo": "gila", "jurig": "setan", "kehed": "bangsat",
+    "wadul": "bohong", "ngabohong": "bohong", "ngawadul": "bohong", "hoream": "malas",
+    "goreng": "buruk", "butut": "buruk", "ruksak": "hancur", "ngera": "malu", "erakeun": "malu",
+    "keuheul": "kesal", "ambek": "marah", "lieur": "bingung", "riweuh": "kacau", "pabaliut": "kacau",
+    "bodor": "lawak", "ngabodor": "lawak", "pikaseurieun": "lawak", "balaga": "sombong", "gedebul": "omong kosong",
+    # Positif Sunda
+    "alus": "bagus", "hade": "bagus", "bageur": "baik", "calakan": "cerdas",
+    "haturnuhun": "terima kasih", "nuhun": "terima kasih", "mugia": "semoga", "raharja": "sejahtera",
+
+    # 8. Bahasa Daerah Lainnya (Batak/Medan, Minang, Banjar, Palembang, Makassar/Bugis, Bali, Timur)
+    "bujanginam": "bangsat", "bujangina": "bangsat", "pantek": "bangsat", "panteq": "bangsat",
+    "pukimak": "bangsat", "kimak": "bangsat", "puki": "bangsat", "lancau": "bangsat", "lanciau": "bangsat",
+    "bodat": "bodoh", "loak": "bodoh", "paok": "bodoh", "bengak": "bodoh", "palak": "kesal",
+    "kanciang": "bangsat", "kalera": "bangsat", "cibia": "bangsat", "buruak": "buruk", "paja": "anak kecil",
+    "palui": "bodoh", "bungul": "bodoh", "tambuk": "bodoh",
+    "buyan": "bodoh", "lolo": "bodoh", "cawa": "bohong",
+    "sundala": "bangsat", "telaso": "bangsat", "tallaso": "bangsat", "kongkong": "anjing",
+    "donggo": "bodoh", "bongo": "bodoh", "pongoro": "gila", "soak": "bodoh",
+    "cicing": "anjing", "bangke": "bangsat", "naskleng": "bangsat", "belog": "bodoh", "buduh": "gila",
+    # Positif Daerah Lainnya
+    "horas": "semangat", "mauliate": "terima kasih", "rancak": "bagus", "elok": "bagus",
+    "tarimokasih": "terima kasih", "ewako": "semangat", "luung": "bagus", "becik": "bagus", "suksma": "terima kasih",
+
+    # 9. Istilah konteks politik, sarkasme & diskusi publik
+    "plongaplongo": "plonga plongo", "fufufafa": "fufufafa",
+    "ordal": "orang dalam", "dinasti": "politik dinasti", "nepotisme": "nepotisme",
+    "boneka": "boneka", "bocil": "anak kecil", "ingusan": "anak kecil", "samsul": "samsul",
+    "pencitraan": "pencitraan", "citra": "pencitraan",
+    "gimik": "gimmick", "gimmick": "gimmick",
+    "omdo": "omong kosong", "omon": "omong kosong",
+    "baperan": "baper", "antikritik": "anti kritik",
+    "songong": "sombong", "angkuh": "sombong", "arogan": "sombong",
+    "tengil": "sombong", "belagu": "sombong",
+    "halu": "halusinasi", "ngelawak": "lawak", "badut": "lawak", "kocak": "lawak",
+    "dagelan": "lawak", "komedi": "lawak", "sirkus": "lawak",
+    "bazer": "buzzer", "buzzer": "buzzer", "cebong": "buzzer", "kadrun": "buzzer", "ternak": "buzzer",
+
+    # 10. Variasi imbuhan -nya, kata kritik halus & tawa mengejek
+    "kinerjanya": "kinerja", "programnya": "program", "kerjanya": "kerja",
+    "prestasinya": "prestasi", "kebijakannya": "kebijakan", "hasilnya": "hasil",
+    "jawabannya": "jawaban", "omongannya": "omongan", "pidatonya": "pidato",
+    "laen": "lain", "beneran": "benaran", "seriusan": "serius",
+    "ngakak": "tawa_sarkas", "lol": "tawa_sarkas", "lmao": "tawa_sarkas", "rofl": "tawa_sarkas",
+
+    # 11. Kata kerja & sifat umum media sosial
+    "udah": "sudah", "udh": "sudah", "sdh": "sudah", "uda": "sudah",
+    "msh": "masih", "msih": "masih",
+    "lg": "lagi", "lgi": "lagi",
+    "jd": "jadi", "jdi": "jadi",
+    "bs": "bisa", "bsa": "bisa",
+    "hrs": "harus", "hrus": "harus",
+    "dpt": "dapat", "dpat": "dapat",
+    "pny": "punya", "pnya": "punya",
+    "tau": "tahu", "tw": "tahu",
+    "liat": "lihat", "lht": "lihat",
+    "dgr": "dengar", "denger": "dengar",
+    "blg": "bilang", "ngomong": "bicara", "cakap": "bicara",
+    "bikin": "buat", "pake": "pakai", "pk": "pakai",
+    "ksh": "beri", "mikir": "pikir", "ngerti": "mengerti",
+    "aja": "saja", "aj": "saja", "ajah": "saja", "ajh": "saja",
+    "cm": "cuma", "cma": "cuma", "doang": "saja", "doank": "saja",
+    "bgt": "banget", "bgtt": "banget", "sgt": "sangat",
+    "bener": "benar", "bnr": "benar",
+    "emg": "memang", "emang": "memang", "mmg": "memang",
+    "skrg": "sekarang", "skg": "sekarang", "skrang": "sekarang",
+    "nnti": "nanti", "nti": "nanti",
+    "kmrn": "kemarin", "kmren": "kemarin",
+    "bsk": "besok", "sgr": "segera",
+    "cpt": "cepat", "cepet": "cepat",
+    "trs": "terus", "trus": "terus",
+    "sll": "selalu", "slalu": "selalu",
+    "byk": "banyak", "bnyk": "banyak",
+    "smua": "semua", "semuanya": "semua",
+    "bbrp": "beberapa", "sdkt": "sedikit", "dikit": "sedikit",
+    "krg": "kurang", "lbh": "lebih", "jls": "jelas",
+    "psti": "pasti", "pst": "pasti", "bkl": "bakal",
+    "mgkn": "mungkin", "mngkin": "mungkin",
+    "tkt": "takut", "skt": "sakit",
+    "moga": "semoga", "smg": "semoga", "smngt": "semangat",
+    "amin": "aamiin", "amiin": "aamiin",
+    "tlg": "tolong", "tlng": "tolong", "mnrt": "menurut",
+    "thn": "tahun", "th": "tahun", "bln": "bulan", "tgl": "tanggal", "hr": "hari",
+    "sklh": "sekolah", "krj": "kerja", "duit": "uang",
+    "gt": "begitu", "gtu": "begitu", "gitu": "begitu", "bgtu": "begitu",
+    "gini": "begini", "bgini": "begini",
+    "nih": "ini", "ni": "ini", "tuh": "itu", "tu": "itu",
+    "knp": "kenapa", "knapa": "kenapa", "gmn": "bagaimana", "gimana": "bagaimana",
+    "koq": "kok", "donk": "dong",
+
+    # 12. Apresiasi & dukungan media sosial Indonesia
+    "mantul": "mantap", "mntp": "mantap", "mantab": "mantap",
+    "kece": "keren", "gokil": "keren", "cakep": "bagus", "ajib": "bagus", "ajibb": "bagus",
+    "hbt": "hebat", "bgs": "bagus",
+    "joss": "jos", "gacor": "bagus", "top": "bagus",
+    "pinter": "pintar", "pinternya": "pintar", "smart": "cerdas", "jenius": "cerdas",
+    "gercep": "gerak cepat", "satset": "gerak cepat",
+    "lanjutkan": "lanjut", "gaskeun": "lanjut", "gas": "lanjut",
+    "mksh": "terima kasih", "makasih": "terima kasih",
+
+    # 13. Variasi ejaan domain politik & korpus
+    "hoaks": "hoax", "ijasah": "ijazah", "ijazahnya": "ijazah",
+    "persiden": "presiden", "presdn": "presiden", "walpres": "wapres",
+    "iklas": "ikhlas", "rido": "ridho", "hkm": "hukum", "bkt": "bukti",
+    "pemerinta": "pemerintah", "rkyat": "rakyat",
+}
+
+NEGATION_WORDS = {"tidak", "bukan", "belum", "jangan", "tanpa"}
+
+STOPWORDS_ID = {
+    "yang", "di", "dan", "ini", "itu", "dari", "ke", "pada", "untuk", "dengan",
+    "adalah", "sebagai", "dalam", "juga", "atau", "ada", "akan", "sudah", "telah",
+    "bisa", "dapat", "lagi", "lebih", "saja", "pun", "nya", "ya", "sih", "deh",
+    "dong", "kok", "kan", "lah", "kah", "para", "oleh", "tentang", "saat", "ketika"
+} - NEGATION_WORDS
+
+PRAISE_WORDS = {
+    "semangat", "mantap", "hebat", "keren", "salut", "bagus",
+    "bravo", "selamat", "sukses", "luar", "biasa", "bangga",
+    "pintar", "cerdas", "jenius", "terbaik", "memukau", "fantastis", "juara",
+    "istimewa", "sempurna", "teladan", "panutan", "wow", "top", "mantul"
+}
+
+SATIRE_TARGETS = {
+    "mundur", "mundurnya", "pensiun", "tunjangan", "pesangon",
+    "gta", "maingame", "plonga", "plongo", "fufufafa", "palsu",
+    "ijazah", "mending", "cabut", "samsul",
+    "bodoh", "goblok", "tolol", "bangsat", "anjing", "bacot", "tawa_sarkas",
+    "lawak", "badut", "gimmick", "pencitraan", "dinasti", "omong", "nepotisme", "ordal",
+    "boneka", "bocil", "halusinasi", "korupsi", "bohong", "hoax",
+    "sampah", "beban", "hancur", "gagal", "malu", "serangan_ekstrem",
+    "tidur", "susu", "foya", "monolog", "blunder", "ngawur", "aneh", "susah"
+}
+
+DEFENSE_ACCUSATIONS = {
+    "hoax", "fitnah", "palsu", "ijazah", "isu", "berita", "curang", "salah", "bersalah"
+}
 
 SUBTLE_CRITICISM_WORDS = {
     "aneh", "janggal", "membingungkan", "ngawur", "kacau",
     "mengecewakan", "kecewa", "parah", "miris", "prihatin",
     "lemah", "lambat", "bermasalah", "gagal", "meragukan", "ragu",
+    "blunder", "memalukan", "konyol", "absurd", "payah", "bobrok",
+    "serangan_ekstrem"
 }
 
-SUBTLE_CRITICISM_PHRASES = [
+SARCASM_AND_HOSTILE_PHRASES = [
     r"\bagak\s+(?:aneh|lain|laen|kurang|bingung|ngawur|kacau|janggal|lucu|gila)\b",
-    r"\bkok\s+(?:aneh|gini|begini|begitu|gitu|kurang|malah|bisa\s+gini)\b",
+    r"\bkok\s+(?:aneh|gini|begini|begitu|gitu|kurang|malah|bisa\s+gini|makin\s+parah)\b",
     r"\b(?:masa|masak)\s+(?:iya|sih|gini|begitu|gitu)\b",
     r"\b(?:serius|benaran)\s+(?:nih|ini|begitu|gitu)\b",
-    r"\btidak\s+(?:jelas|beres|masuk\s+akal|kompeten|nyambung|becus|wajar)\b",
-    r"\bkurang\s+(?:jelas|beres|maksimal|kompeten|tepat|bagus|baik|nyambung|wajar)\b",
-    r"\b(?:kerja|prestasi|hasil)\s+apa\b",
+    r"\btidak\s+(?:jelas|beres|masuk\s+akal|kompeten|nyambung|becus|wajar|pantas|layak|berguna|mampu|mutu)\b",
+    r"\bkurang\s+(?:jelas|beres|maksimal|kompeten|tepat|bagus|baik|nyambung|wajar|pantas|layak|cerdas)\b",
+    r"\b(?:kerja|prestasi|hasil|kontribusi|guna|manfaat)\s+apa\b",
+    r"\bmana\s+(?:bukti|hasil|kerja\s+nyata|janjinya|prestasinya|realisasinya)\b",
+    r"\b(?:cuma|hanya)\s+(?:bisa|modal|pencitraan|gimmick|bagi\s+bagi|omong\s+kosong|jalan\s+jalan|foto|senyum)\b",
+    r"\b(?:sungguh|benar\s+benar)\s+(?:luar\s+biasa|membanggakan|mengagumkan)\s+(?:sekali|sampai|hingga)\b",
+    r"\b(?:lanjutkan|teruskan)\s+(?:terus\s+)?(?:pencitraan|gimmick|omong\s+kosong|blunder|lawaknya|komedinya)\b",
+    r"\b(?:cocok|pantas)\s+(?:jadi|nya)\s+(?:pelawak|badut|komedian|youtuber|gamer|pengangguran)\b",
+    r"\b(?:mending|lebih\s+baik)\s+(?:mundur|pensiun|diam|tidur|pulang|main\s+game|maingame|jualan|nganggur)\b",
+    r"\b(?:terima\s+kasih|makasih)\s+(?:sudah|telah)\s+(?:menghancurkan|mempersulit|membebani|menipu|membohongi|buat\s+(?:rakyat\s+)?(?:makin\s+)?susah)\b",
+    r"\b(?:rakyat|masyarakat)\s+(?:makin|semakin)\s+(?:susah|menderita|sengsara|miskin|kecewa|muak)\b",
+    r"\b(?:modal|jalur)\s+(?:bapak|orang\s+dalam|dinasti|mk|paman|ordal)\b",
+    r"\b(?:mundur|turun|lengser|cabut|pergi)\s+(?:saja|deh|dong|lah|sekarang|cepat|yuk)\b",
+    r"\b(?:tidak|jangan)\s+(?:usah|perlu)\s+(?:hidup|jadi|maju|nyalon|memimpin|menjabat|bicara)\b",
+    r"\b(?:mending|silakan|cepat)\s+(?:mundur|lengser|turun|pecat|copot|keluar)\b",
+    r"\b(?:tidak|belum)\s+(?:punya|ada)\s+(?:malu|otak|prestasi|hasil|kualitas|kapasitas|kompetensi)\b",
+    r"\b(?:bikin|buat|membuat)\s+(?:malu|muak|emosi|kesal|geleng\s+kepala|elus\s+dada)\b",
+    r"\b(?:geleng\s+kepala|elus\s+dada|tepuk\s+jidat)\b",
+    r"\bwhat\s+a\s+(?:lawak|malu|gagal|sampah)\b",
+    r"\bstep\s+down\b",
+    r"\bnepo\s+baby\b",
+    r"\btotal\s+(?:gagal|sampah|malu|lawak)\b",
 ]
 
-SLANG_V5_EXTRA = {
-    "kinerjanya": "kinerja", "programnya": "program", "kerjanya": "kerja",
-    "prestasinya": "prestasi", "kebijakannya": "kebijakan", "hasilnya": "hasil",
-    "laen": "lain", "beneran": "benaran", "seriusan": "serius",
-    "ngakak": "tawa_sarkas", "lol": "tawa_sarkas", "lmao": "tawa_sarkas",
-    "dongo": "bodoh", "dongok": "bodoh", "bego": "bodoh", "begok": "bodoh", "bgo": "bodoh",
-    "bloon": "bodoh", "oon": "bodoh", "pekok": "bodoh", "geblek": "bodoh", "koplak": "bodoh",
-    "pinter": "pintar", "pinternya": "pintar",
-    "gimik": "gimmick", "omdo": "omong kosong", "ordal": "orang dalam",
+LAUGHTER_RE = re.compile(
+    r"^(?:(?:ha){2,}h?|(?:he){2,}h?|(?:hi){2,}h?|(?:ho){2,}h?|"
+    r"(?:wk){2,}w?|(?:kw){2,}k?|(?:xi){2,}x?|(?:wkw)+k?|(?:awok)+w?k?|(?:wkow)+k?)$"
+)
+
+CENSOR_PRIORITY_WORDS = [
+    "mundur", "lengser", "pecat", "copot", "cabut", "turun", "keluar",
+    "goblok", "tolol", "bodoh", "dongo", "dongok", "bego", "begok", "bloon", "pekok", "geblek", "koplak", "dungu", "idiot",
+    "anjing", "bangsat", "bajingan", "brengsek", "bacot", "kampret", "keparat", "biadab", "laknat", "najis", "jahanam",
+    "kontol", "memek", "jembut", "tai", "setan", "iblis", "sampah", "ampas", "beban", "parasit", "benalu",
+    "bundir", "bunuh", "mampus", "modar", "mati", "musnah", "enyah",
+    "fuck", "fucking", "shit", "bullshit", "bitch", "bastard", "asshole", "stupid", "dumb", "dumbass",
+    "moron", "retard", "cunt", "dick", "trash", "garbage", "clown", "fraud", "scam", "corrupt", "loser", "useless", "resign", "cringe",
+    "jancok", "jancuk", "dancok", "dancuk", "cok", "cuk", "asu", "cangkem", "ndasmu", "matamu", "gendeng", "gemblung",
+    "belegug", "boloho", "kehed", "anying", "goreng", "butut",
+    "pantek", "pukimak", "kimak", "puki", "lancau", "bodat", "kanciang", "kalera", "sundala", "telaso", "naskleng", "cicing", "belog",
+    "korupsi", "koruptor", "maling", "rampok", "penipu", "pembohong", "bohong", "tipu", "curang", "hoax", "fitnah", "palsu",
+    "munafik", "zalim", "bobrok", "hancur", "buruk", "jelek", "busuk", "payah", "gagal", "cacat", "muak", "jijik", "malu",
+    "benci", "kecewa", "kesal", "marah", "parah", "kacau", "ngawur", "aneh", "janggal", "blunder", "konyol", "gila", "sinting",
+    "fufufafa", "plongo", "dinasti", "nepotisme", "ordal", "boneka", "bocil", "pencitraan", "gimmick", "lawak", "badut", "buzzer",
+    "sombong", "arogan", "songong", "tengil", "belagu", "baper", "halu",
+    "pantas", "layak", "becus", "kompeten", "beres", "jelas", "wajar", "mampu", "punya", "usah", "perlu",
+    "susah", "miskin", "sengsara", "rusak", "kotor", "jahat", "kejam", "rakus", "serakah", "picik", "licik", "culas",
+    "khianat", "pengkhianat", "penjahat", "muka", "otak", "nalar", "akal", "moral", "etika", "janji", "bukti", "hasil",
+    "gibran", "wapres", "presiden", "jokowi", "prabowo", "pemerintah", "rakyat", "negara", "politik", "ijazah", "hukum",
+    "kinerja", "program", "kebijakan", "prestasi", "kerja", "hidup",
+    "semangat", "mantap", "hebat", "keren", "bagus", "salut", "bangga", "sukses", "amanah", "jujur", "pintar", "cerdas", "tegas",
+    "tidak", "jangan", "bukan", "belum", "tanpa", "aja", "saja", "banget", "sekali", "benar", "pasti", "harus",
+]
+
+_extra_censor_vocab = sorted(
+    (set(SLANG_MAP_ID.keys()) | set(SLANG_MAP_ID.values()) | PRAISE_WORDS | SATIRE_TARGETS | SUBTLE_CRITICISM_WORDS)
+    - set(CENSOR_PRIORITY_WORDS)
+)
+CENSOR_LEXICON = [w for w in (CENSOR_PRIORITY_WORDS + _extra_censor_vocab) if " " not in w and len(w) >= 3]
+
+def _consonant_skeleton(word: str) -> str:
+    return re.sub(r"[aeiou]", "", word)
+
+_SKELETON_MAP = {}
+for _w in CENSOR_LEXICON:
+    _sk = _consonant_skeleton(_w)
+    if len(_sk) >= 3 and _sk not in _SKELETON_MAP:
+        _SKELETON_MAP[_sk] = _w
+
+
+def recover_censored_token(tok: str) -> str:
+    tok = re.sub(r"(?<=[a-z0-9])#+(?=[a-z0-9])", "*", tok)
+    if "*" not in tok:
+        return tok
+    clean = re.sub(r"[^a-z*]", "", tok)
+    if not clean or clean.replace("*", "") == "":
+        return ""
+    pat_exact = re.compile("^" + re.escape(clean).replace(r"\*", ".") + "$")
+    for w in CENSOR_LEXICON:
+        if len(w) == len(clean) and pat_exact.match(w):
+            return w
+    pat_flex = re.compile("^" + re.escape(re.sub(r"\*+", "*", clean)).replace(r"\*", ".+") + "$")
+    for w in CENSOR_LEXICON:
+        if len(w) >= len(clean.replace("*", "")) + 1 and pat_flex.match(w):
+            return w
+    stripped = clean.replace("*", "")
+    if stripped in SLANG_MAP_ID:
+        return stripped
+    sk = _consonant_skeleton(stripped)
+    if len(sk) >= 3 and sk in _SKELETON_MAP:
+        return _SKELETON_MAP[sk]
+    return stripped
+
+
+HOMOGLYPH_MAP = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y",
+    "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ɡ": "g", "ӏ": "l", "к": "k",
+    "м": "m", "н": "h", "т": "t", "в": "b",
+    "α": "a", "β": "b", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ο": "o",
+    "ρ": "p", "τ": "t", "υ": "u", "χ": "x",
+    "ø": "o", "ð": "d", "þ": "p", "ß": "b", "ı": "i", "ł": "l", "đ": "d",
+    "¢": "c", "€": "e", "£": "e", "¥": "y", "§": "s", "©": "c", "®": "r",
+    "µ": "u", "×": "x", "¡": "i", "¿": "?", "†": "t",
+    "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ғ": "f", "ɢ": "g",
+    "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m", "ɴ": "n",
+    "ᴏ": "o", "ᴘ": "p", "ǫ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u",
+    "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
+})
+
+LEET_MAP = str.maketrans({
+    "0": "o", "1": "i", "3": "e", "4": "a", "5": "s",
+    "6": "g", "7": "t", "8": "b", "9": "g",
+    "@": "a", "$": "s", "!": "i", "|": "i", "+": "t",
+})
+
+LEET_AT_WORDS = {
+    "aja", "ajah", "ajh", "anjing", "anjg", "anjir", "anak", "apa", "apakah",
+    "aku", "anda", "asli", "ancur", "ampas", "alhamdulillah", "amin", "aamiin", "awas", "asu", "apik", "alus"
 }
 
-for _dn in ("SLANG_MAP_ID", "SLANG_DICT", "SLANG_MAP"):
-    if _dn in globals() and isinstance(globals()[_dn], dict):
-        globals()[_dn].update(SLANG_V5_EXTRA)
-
-if "PRAISE_WORDS" in globals() and isinstance(PRAISE_WORDS, set):
-    PRAISE_WORDS.update({"pintar", "cerdas", "jenius", "terbaik", "memukau", "fantastis", "juara"})
-if "SATIRE_TARGETS" in globals() and isinstance(SATIRE_TARGETS, set):
-    SATIRE_TARGETS.update({
-        "bodoh", "goblok", "tolol", "tawa_sarkas", "lawak", "badut",
-        "gimmick", "pencitraan", "dinasti", "omong",
-    })
+SAFE_ALNUM_RE = re.compile(
+    r"^(?:s[123]|d[1234]|g20|p3k|mp3|4g|5g|covid19|0[123]|[0-9]+(?:jt|rb|k|m|th|thn|%|x)?)$"
+)
 
 
-def preprocess_indonesian_text(text: str, remove_stopwords: bool = True, normalize_slang: bool = True) -> str:
+def deobfuscate_symbols_and_fonts(text: str) -> str:
+    raw = re.sub(r"[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]", " ", str(text))
+    t = _unicodedata.normalize("NFKD", raw)
+    t = "".join(ch for ch in t if _unicodedata.category(ch) not in {"Mn", "Cf"})
+    t = t.lower()
+
+    t = t.translate(HOMOGLYPH_MAP)
+    t = re.sub(r"http\S+|www\.\S+", " ", t)
+
+    t = re.sub(r"\bgta\s*(?:6|vi)\b", " gta maingame ", t)
+    t = re.sub(r"\bmain\s+game\b", " maingame ", t)
+    t = re.sub(r"\b([a-z]+)2(an|nya)?\b", r"\1", t)
+
+    t = re.sub(r"(?<![a-z0-9@$])!+|!+(?=\s|$)", " tandaseru ", t)
+    t = re.sub(r"\?+", " tandatanya ", t)
+
+    t = re.sub(
+        r"(?<![a-z0-9])(?:[a-z0-9@$!|][.\-_]){2,}[a-z0-9@$!|](?![a-z0-9])",
+        lambda m: re.sub(r"[.\-_]", "", m.group(0)),
+        t,
+    )
+    t = re.sub(r"\b([a-z])(?:\s+([a-z])){2,}\b", lambda m: m.group(0).replace(" ", ""), t)
+
+    out_tokens = []
+    for raw_tok in t.split():
+        core = raw_tok.strip(".,;:()[]{}\"'~`^&=%\\/")
+        if not core:
+            continue
+        if core.startswith("@"):
+            candidate = core.translate(LEET_MAP)
+            has_inner_leet = bool(re.search(r"[@$!|+]", core[1:]))
+            if has_inner_leet or candidate in LEET_AT_WORDS:
+                out_tokens.append(recover_censored_token(candidate))
+            else:
+                continue
+        else:
+            if core.isdigit() or SAFE_ALNUM_RE.match(core):
+                continue
+            if re.search(r"[a-z@$!|+]", core):
+                core = core.translate(LEET_MAP)
+            if "*" in core or "#" in core:
+                core = recover_censored_token(core)
+            if core:
+                out_tokens.append(core)
+
+    return " ".join(out_tokens)
+
+
+def normalize_elongated(word: str) -> str:
+    if word in {"aamiin", "amiin"}:
+        return "aamiin"
+    # Lindungi kata baku/Inggris yang memang berakhiran huruf ganda (mis. useless, dumbass, success, joss)
+    if word in SLANG_MAP_ID:
+        return word
+    w = re.sub(r"(.)\1{2,}", r"\1", word)
+    if w in SLANG_MAP_ID:
+        return w
+    if len(w) > 3:
+        w = re.sub(r"^([a-z])\1+", r"\1", w)
+        w = re.sub(r"([a-z])\1+$", r"\1", w)
+    return w
+
+
+def preprocess_indonesian_text(
+    text: str,
+    remove_stopwords: bool = True,
+    normalize_slang: bool = True,
+    slang_map: dict | None = None,
+    **kwargs,
+) -> str:
     t = deobfuscate_symbols_and_fonts(text)
-    t = re.sub(r"[^a-z\s]", " ", t)
+    t = re.sub(r"[^a-z_\s]", " ", t)
 
-    # Tangkap tawa mengejek (hahahah, wkwkwk, hehe, awokwok) sebelum normalisasi huruf berulang
     raw_tokens = [
         "tawa_sarkas" if LAUGHTER_RE.match(w) else normalize_elongated(w)
         for w in t.split()
     ]
 
     if normalize_slang:
+        active_map = (
+            {**slang_map, **SLANG_MAP_ID}
+            if isinstance(slang_map, dict)
+            else SLANG_MAP_ID
+        )
         expanded = []
         for w in raw_tokens:
-            mapped = SLANG_MAP_ID.get(w, w)
+            mapped = active_map.get(w, w)
             expanded.extend(mapped.split())
         tokens = expanded
     else:
@@ -384,7 +834,7 @@ def preprocess_indonesian_text(text: str, remove_stopwords: bool = True, normali
 
     joined_phrase = " ".join(tokens)
     extra_signals = []
-    for pat in SUBTLE_CRITICISM_PHRASES:
+    for pat in SARCASM_AND_HOSTILE_PHRASES:
         if re.search(pat, joined_phrase):
             extra_signals.append("kritik_halus")
 
@@ -422,9 +872,8 @@ def preprocess_indonesian_text(text: str, remove_stopwords: bool = True, normali
 
     has_crit = bool(extra_signals) or bool(tok_set & SUBTLE_CRITICISM_WORDS)
     if extra_signals:
-        bound_tokens.extend(extra_signals)
+        bound_tokens.extend(extra_signals[:2])
 
-    # Jika pertanyaan memuat kritik halus atau sarkasme, ubah tandatanya -> tanya_retoris
     if "tandatanya" in tok_set and (has_crit or has_sarcasm):
         bound_tokens = ["tanya_retoris" if w == "tandatanya" else w for w in bound_tokens]
 
