@@ -3577,3 +3577,35 @@ window.__DS_APP__ = {
     if (availableModelsList.length) hooks.onModelsLoaded?.(availableModelsList, {});
   },
 };
+
+/* === THRESHOLD_UI_SYNC_PATCH === */
+(function () {
+  function syncThresholdLabelDOM(val) {
+    var num = parseFloat(val);
+    if (isNaN(num)) return;
+    var pctText = (num * 100).toFixed(1).replace(".", ",") + "%";
+    var byId = document.getElementById("gaugeThresholdLabel");
+    if (byId) {
+      byId.textContent = byId.textContent.replace(/BATAS\s+[0-9.,]+%/i, "BATAS " + pctText);
+    }
+    var candidates = document.querySelectorAll("span, div, p, small");
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      if (el.children.length === 0 && /BATAS\s+[0-9.,]+%/i.test(el.textContent || "")) {
+        el.textContent = el.textContent.replace(/BATAS\s+[0-9.,]+%/i, "BATAS " + pctText);
+      }
+    }
+  }
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t && t.type === "range" && (String(t.id || "").toLowerCase().includes("thresh") || String(t.id || "").toLowerCase().includes("ambang") || (parseFloat(t.max) <= 1 && parseFloat(t.min) >= 0))) {
+      syncThresholdLabelDOM(t.value);
+    }
+  });
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (btn && /reset/i.test(btn.textContent || "")) {
+      setTimeout(function () { syncThresholdLabelDOM(0.45); }, 20);
+    }
+  });
+})();
