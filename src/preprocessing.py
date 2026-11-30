@@ -316,6 +316,126 @@ def preprocess_indonesian_text(
     return " ".join(tokens_out)
 
 
+
+# === BEGIN SARCASM V5 UPGRADE ===
+LAUGHTER_RE = re.compile(
+    r"^(?:(?:ha){2,}h?|(?:he){2,}h?|(?:hi){2,}h?|(?:ho){2,}h?|"
+    r"(?:wk){2,}w?|(?:kw){2,}k?|(?:xi){2,}x?|(?:wkw)+k?|(?:awok)+w?k?|(?:wkow)+k?)$"
+)
+
+SUBTLE_CRITICISM_WORDS = {
+    "aneh", "janggal", "membingungkan", "ngawur", "kacau",
+    "mengecewakan", "kecewa", "parah", "miris", "prihatin",
+    "lemah", "lambat", "bermasalah", "gagal", "meragukan", "ragu",
+}
+
+SUBTLE_CRITICISM_PHRASES = [
+    r"\bagak\s+(?:aneh|lain|laen|kurang|bingung|ngawur|kacau|janggal|lucu|gila)\b",
+    r"\bkok\s+(?:aneh|gini|begini|begitu|gitu|kurang|malah|bisa\s+gini)\b",
+    r"\b(?:masa|masak)\s+(?:iya|sih|gini|begitu|gitu)\b",
+    r"\b(?:serius|benaran)\s+(?:nih|ini|begitu|gitu)\b",
+    r"\btidak\s+(?:jelas|beres|masuk\s+akal|kompeten|nyambung|becus|wajar)\b",
+    r"\bkurang\s+(?:jelas|beres|maksimal|kompeten|tepat|bagus|baik|nyambung|wajar)\b",
+    r"\b(?:kerja|prestasi|hasil)\s+apa\b",
+]
+
+SLANG_V5_EXTRA = {
+    "kinerjanya": "kinerja", "programnya": "program", "kerjanya": "kerja",
+    "prestasinya": "prestasi", "kebijakannya": "kebijakan", "hasilnya": "hasil",
+    "laen": "lain", "beneran": "benaran", "seriusan": "serius",
+    "ngakak": "tawa_sarkas", "lol": "tawa_sarkas", "lmao": "tawa_sarkas",
+    "dongo": "bodoh", "dongok": "bodoh", "bego": "bodoh", "begok": "bodoh", "bgo": "bodoh",
+    "bloon": "bodoh", "oon": "bodoh", "pekok": "bodoh", "geblek": "bodoh", "koplak": "bodoh",
+    "pinter": "pintar", "pinternya": "pintar",
+    "gimik": "gimmick", "omdo": "omong kosong", "ordal": "orang dalam",
+}
+
+for _dn in ("SLANG_MAP_ID", "SLANG_DICT", "SLANG_MAP"):
+    if _dn in globals() and isinstance(globals()[_dn], dict):
+        globals()[_dn].update(SLANG_V5_EXTRA)
+
+if "PRAISE_WORDS" in globals() and isinstance(PRAISE_WORDS, set):
+    PRAISE_WORDS.update({"pintar", "cerdas", "jenius", "terbaik", "memukau", "fantastis", "juara"})
+if "SATIRE_TARGETS" in globals() and isinstance(SATIRE_TARGETS, set):
+    SATIRE_TARGETS.update({
+        "bodoh", "goblok", "tolol", "tawa_sarkas", "lawak", "badut",
+        "gimmick", "pencitraan", "dinasti", "omong",
+    })
+
+
+def preprocess_indonesian_text(text: str, remove_stopwords: bool = True, normalize_slang: bool = True) -> str:
+    t = deobfuscate_symbols_and_fonts(text)
+    t = re.sub(r"[^a-z\s]", " ", t)
+
+    # Tangkap tawa mengejek (hahahah, wkwkwk, hehe, awokwok) sebelum normalisasi huruf berulang
+    raw_tokens = [
+        "tawa_sarkas" if LAUGHTER_RE.match(w) else normalize_elongated(w)
+        for w in t.split()
+    ]
+
+    if normalize_slang:
+        expanded = []
+        for w in raw_tokens:
+            mapped = SLANG_MAP_ID.get(w, w)
+            expanded.extend(mapped.split())
+        tokens = expanded
+    else:
+        tokens = raw_tokens
+
+    joined_phrase = " ".join(tokens)
+    extra_signals = []
+    for pat in SUBTLE_CRITICISM_PHRASES:
+        if re.search(pat, joined_phrase):
+            extra_signals.append("kritik_halus")
+
+    bound_tokens = []
+    i = 0
+    while i < len(tokens):
+        w = tokens[i]
+        if w in NEGATION_WORDS and i + 1 < len(tokens):
+            nxt = tokens[i + 1]
+            if nxt not in STOPWORDS_ID and len(nxt) > 1:
+                bound_tokens.append(w)
+                bound_tokens.append(f"{w}_{nxt}")
+                if w == "jangan" and nxt in {"percaya", "dengar", "terima", "terpengaruh"}:
+                    j = i + 2
+                    while j < min(i + 7, len(tokens)):
+                        if tokens[j] in DEFENSE_ACCUSATIONS:
+                            bound_tokens.append(f"tolak_{tokens[j]}")
+                            j += 1
+                        elif tokens[j] in {"soal", "tentang", "itu", "ini", "yang", "dan"}:
+                            j += 1
+                        else:
+                            break
+                    i = j
+                    continue
+                i += 2
+                continue
+        bound_tokens.append(w)
+        i += 1
+
+    tok_set = set(bound_tokens)
+    has_sarcasm = bool((tok_set & PRAISE_WORDS) and (tok_set & SATIRE_TARGETS))
+    if has_sarcasm:
+        bound_tokens = [w for w in bound_tokens if w not in PRAISE_WORDS]
+        bound_tokens.extend(["sarkasme_negatif", "sarkasme_negatif"])
+
+    has_crit = bool(extra_signals) or bool(tok_set & SUBTLE_CRITICISM_WORDS)
+    if extra_signals:
+        bound_tokens.extend(extra_signals)
+
+    # Jika pertanyaan memuat kritik halus atau sarkasme, ubah tandatanya -> tanya_retoris
+    if "tandatanya" in tok_set and (has_crit or has_sarcasm):
+        bound_tokens = ["tanya_retoris" if w == "tandatanya" else w for w in bound_tokens]
+
+    if remove_stopwords:
+        tokens_out = [w for w in bound_tokens if w not in STOPWORDS_ID and len(w) > 1]
+    else:
+        tokens_out = [w for w in bound_tokens if len(w) > 1]
+
+    return " ".join(tokens_out)
+# === END SARCASM V5 UPGRADE ===
+
 def parse_datetime_safe(val: str):
     if not val:
         return None
